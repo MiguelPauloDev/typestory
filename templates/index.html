@@ -42,14 +42,55 @@
   .btn-start { background: #27ae60; }
   a.btn-quick { display: inline-block; text-decoration: none; background: #222; color: #aaa; font-size: 0.8rem; padding: 0.4rem 0.8rem; border-radius: 8px; }
   a.btn-quick:hover { background: #333; color: #fff; }
+
+  /* Tooltips CSS */
+  [data-tip] { position: relative; cursor: default; }
+  [data-tip]::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: calc(100% + 7px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: #2a2a2a;
+    color: #ddd;
+    font-size: 0.75rem;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+    padding: 5px 10px;
+    border-radius: 6px;
+    border: 1px solid #3a3a3a;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    z-index: 100;
+  }
+  [data-tip]::before {
+    content: '';
+    position: absolute;
+    bottom: calc(100% + 1px);
+    left: 50%;
+    transform: translateX(-50%);
+    border: 5px solid transparent;
+    border-top-color: #3a3a3a;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    z-index: 100;
+  }
+  [data-tip]:hover::after,
+  [data-tip]:hover::before { opacity: 1; }
 </style>
 </head>
 <body>
   <div class="header">
     <h1>TypeStory</h1>
-    <span class="dot" style="background:{{ '#4caf50' if tracker_running else '#f44336' }};" title="{{ 'Tracker a correr' if tracker_running else 'Tracker parado' }}"></span>
+    <span class="dot" style="background:{{ '#4caf50' if tracker_running else '#f44336' }};"
+      data-tip="{{ 'Tracker activo — a registar teclas' if tracker_running else 'Tracker parado — sem registo' }}"></span>
     <form method="post" action="/tracker/{{ 'stop' if tracker_running else 'start' }}">
-      <button type="submit" class="{{ 'btn-stop' if tracker_running else 'btn-start' }}">
+      <button type="submit" class="{{ 'btn-stop' if tracker_running else 'btn-start' }}"
+        data-tip="{{ 'Para de registar teclas e palavras' if tracker_running else 'Começa a registar teclas e palavras' }}">
         {{ 'Parar tracker' if tracker_running else 'Iniciar tracker' }}
       </button>
     </form>
@@ -68,19 +109,23 @@
     <div class="card">
       <h2>Palavras — {{ date }}</h2>
       <div class="big">{{ total }}</div>
-      <div class="big-sub">{{ week_total }} esta semana</div>
+      <div class="big-sub" data-tip="Total da semana de {{ date }}">{{ week_total }} esta semana</div>
     </div>
 
     <div class="card">
-      <h2>Streak</h2>
+      <h2 data-tip="Dias consecutivos com pelo menos 1 palavra registada">Streak</h2>
       <div class="big">{{ streak }}</div>
-      <div class="big-sub">melhor: {{ records.best_streak }} dia{{ 's' if records.best_streak != 1 else '' }}</div>
+      <div class="big-sub" data-tip="Maior sequência de dias consecutivos alguma vez registada">melhor: {{ records.best_streak }} dia{{ 's' if records.best_streak != 1 else '' }}</div>
     </div>
 
     <div class="card">
-      <h2>Velocidade média</h2>
+      <h2 data-tip="Estimativa baseada em teclas por minuto activo (5 teclas = 1 palavra)">Velocidade média</h2>
       <div class="big">{{ wpm }}</div>
-      <div class="big-sub">{{ backspace_pct }}% backspace · melhor dia: {{ records.best_day_count }} palavras</div>
+      <div class="big-sub">
+        <span data-tip="Percentagem de teclas que foram correcções">{{ backspace_pct }}% backspace</span>
+        ·
+        <span data-tip="Melhor dia: {{ records.best_day_date }}">melhor: {{ records.best_day_count }} palavras</span>
+      </div>
     </div>
 
     <div class="card" style="grid-column: span 2">
@@ -95,7 +140,7 @@
           <form method="post" action="/word/delete" style="line-height:1;">
             <input type="hidden" name="word" value="{{ word }}">
             <input type="hidden" name="date" value="{{ date }}">
-            <button type="submit" class="btn-del" title="Apagar palavra">×</button>
+            <button type="submit" class="btn-del" data-tip="Apagar '{{ word }}' de toda a base de dados">×</button>
           </form>
         </div>
         {% endfor %}
@@ -124,7 +169,8 @@
       <h2>Actividade por hora</h2>
       <div style="display:flex; align-items:flex-end; gap:3px; height:70px; margin-bottom:4px;">
         {% for hour, count in activity %}
-        <div style="flex:1; background:{{ '#f7a26a' if count == max_activity and count > 0 else '#7c6af7' }}; border-radius:2px 2px 0 0; height:{{ [1, (count/max_activity*100)|int]|max }}%; opacity:{{ '1' if count else '0.1' }};" title="{{ hour }}h — {{ count }} teclas{{ ' ★' if count == max_activity and count > 0 else '' }}"></div>
+        <div data-tip="{{ hour }}h — {{ count }} teclas{{ ' (hora de pico)' if count == max_activity and count > 0 else '' }}"
+          style="flex:1; background:{{ '#f7a26a' if count == max_activity and count > 0 else '#7c6af7' }}; border-radius:2px 2px 0 0; height:{{ [1, (count/max_activity*100)|int]|max }}%; opacity:{{ '1' if count else '0.1' }};"></div>
         {% endfor %}
       </div>
       <div style="display:flex; gap:3px;">
@@ -138,13 +184,14 @@
       <h2>Calendário — últimas 16 semanas</h2>
       <div style="display:grid; grid-template-rows: repeat(7, 11px); grid-auto-flow: column; gap: 2px;">
         {% for day_str, count in heatmap %}
-        <div style="width:11px; height:11px; border-radius:2px; background:
+        <div data-tip="{{ day_str }}: {{ count }} palavra{{ 's' if count != 1 else '' }}"
+          style="width:11px; height:11px; border-radius:2px; background:
           {%- if count == 0 -%}#222
           {%- elif count < 5 -%}#2d2a6e
           {%- elif count < 15 -%}#4a44a8
           {%- elif count < 30 -%}#6257c5
           {%- else -%}#7c6af7
-          {%- endif -%};" title="{{ day_str }}: {{ count }} palavra{{ 's' if count != 1 else '' }}"></div>
+          {%- endif -%};"></div>
         {% endfor %}
       </div>
       <div style="display:flex; justify-content:space-between; margin-top:6px; font-size:0.7rem; color:#444;">
@@ -163,7 +210,7 @@
           <form method="post" action="/word/delete" style="line-height:1;">
             <input type="hidden" name="word" value="{{ word }}">
             <input type="hidden" name="date" value="{{ date }}">
-            <button type="submit" class="btn-del" title="Apagar palavra">×</button>
+            <button type="submit" class="btn-del" data-tip="Apagar '{{ word }}' de toda a base de dados">×</button>
           </form>
         </div>
         {% endfor %}
