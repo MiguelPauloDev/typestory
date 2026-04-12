@@ -1,12 +1,17 @@
 #!/usr/bin/env python3.11
 import os
+import signal
+import subprocess
+import sys
 from pathlib import Path
-from flask import Flask, render_template, request
+from datetime import datetime, timedelta
+from flask import Flask, render_template, request, redirect, url_for
 from database import Database
-from datetime import datetime
 
 app = Flask(__name__)
 db = Database()
+
+TRACKER_PATH = Path(__file__).parent / "tracker.py"
 
 KEY_NAMES = {
     "Key.space": "Espaço", "Key.backspace": "Backspace", "Key.enter": "Enter",
@@ -34,20 +39,55 @@ def tracker_running() -> bool:
     except (ProcessLookupError, ValueError, OSError):
         return False
 
+@app.route("/tracker/start", methods=["POST"])
+def start_tracker():
+    if not tracker_running():
+        subprocess.Popen([sys.executable, str(TRACKER_PATH)])
+    return redirect(url_for("index"))
+
+@app.route("/tracker/stop", methods=["POST"])
+def stop_tracker():
+    pid_file = Path.home() / ".typestory" / "tracker.pid"
+    if pid_file.exists():
+        try:
+            pid = int(pid_file.read_text().strip())
+            os.kill(pid, signal.SIGTERM)
+        except (ProcessLookupError, ValueError, OSError):
+            pass
+    return redirect(url_for("index"))
+
+@app.route("/word/delete", methods=["POST"])
+def delete_word():
+    word = request.form.get("word", "").strip()
+    date = request.form.get("date", "")
+    if word:
+        db.delete_word(word)
+    return redirect(url_for("index", date=date))
+
 @app.route("/")
 def index():
-    date_str  = request.args.get("date", datetime.now().strftime("%Y-%m-%d"))
+    today     = datetime.now().strftime("%Y-%m-%d")
+    yesterday = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
+    date_str  = request.args.get("date", today)
     top_words = db.top_words(date_str=date_str)
+    top_words_alltime = db.top_words(date_str=None, limit=15)
     top_keys  = [(clean_key(k), n) for k, n in db.top_keys(date_str=date_str)]
     total     = db.total(date_str)
     per_day   = db.words_per_day()
     streak    = db.streak()
     activity  = db.activity_by_hour(date_str=date_str)
+    wpm       = db.wpm_estimate(date_str)
+    heatmap   = db.heatmap_data()
     max_per_day  = max((n for _, n in per_day), default=1)
     max_activity = max((n for _, n in activity), default=1)
+    max_w_alltime = top_words_alltime[0][1] if top_words_alltime else 1
     return render_template("index.html",
         date=date_str,
+        today=today,
+        yesterday=yesterday,
         top_words=top_words,
+        top_words_alltime=top_words_alltime,
+        max_w_alltime=max_w_alltime,
         top_keys=top_keys,
         total=total,
         per_day=per_day,
@@ -55,6 +95,8 @@ def index():
         streak=streak,
         activity=activity,
         max_activity=max_activity,
+        wpm=wpm,
+        heatmap=heatmap,
         tracker_running=tracker_running(),
     )
 

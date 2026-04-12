@@ -1,4 +1,5 @@
 import sqlite3
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 
@@ -17,6 +18,12 @@ STOP_WORDS = {
     "had","do","does","did","will","would","could","should","may","i",
     "you","he","she","we","they","me","him","her","us","them","my","your",
 }
+
+def _strip_accents(s: str) -> str:
+    return "".join(
+        c for c in unicodedata.normalize("NFD", s)
+        if unicodedata.category(c) != "Mn"
+    )
 
 class Database:
     def __init__(self):
@@ -52,7 +59,7 @@ class Database:
             self._ks_buffer = 0
 
     def save_word(self, word: str):
-        if word and word not in STOP_WORDS and len(word) >= 2:
+        if word and _strip_accents(word) not in STOP_WORDS and len(word) >= 3:
             ts = datetime.now().isoformat()
             self.conn.execute("INSERT INTO words (word, timestamp) VALUES (?, ?)", (word, ts))
             self.conn.commit()
@@ -97,10 +104,14 @@ class Database:
         ).fetchall()
         if not rows:
             return 0
-        count = 0
         today = date.today()
+        latest = date.fromisoformat(rows[0][0])
+        # Streak is valid if latest day is today or yesterday
+        if latest < today - timedelta(days=1):
+            return 0
+        count = 0
         for (day_str,) in rows:
-            if day_str == (today - timedelta(days=count)).strftime("%Y-%m-%d"):
+            if day_str == (latest - timedelta(days=count)).strftime("%Y-%m-%d"):
                 count += 1
             else:
                 break
@@ -122,6 +133,39 @@ class Database:
         for hour, count in rows:
             data[hour] = count
         return [(h, data[h]) for h in sorted(data)]
+
+    def wpm_estimate(self, date_str: str) -> int:
+        row = self.conn.execute(
+            "SELECT COUNT(DISTINCT strftime('%Y-%m-%d %H:%M', timestamp)) "
+            "FROM words WHERE timestamp LIKE ?",
+            (f"{date_str}%",)
+        ).fetchone()
+        active_mins = row[0] if row and row[0] else 0
+        if active_mins == 0:
+            return 0
+        return round(self.total(date_str) / active_mins)
+
+    def heatmap_data(self, weeks=16):
+        from datetime import date, timedelta
+        today = date.today()
+        start = today - timedelta(weeks=weeks)
+        start -= timedelta(days=start.weekday())  # recua para segunda-feira
+        rows = self.conn.execute(
+            "SELECT DATE(timestamp) as day, COUNT(*) as n FROM words "
+            "WHERE DATE(timestamp) >= ? GROUP BY day",
+            (start.strftime("%Y-%m-%d"),)
+        ).fetchall()
+        data = {row[0]: row[1] for row in rows}
+        result, d = [], start
+        while d <= today:
+            s = d.strftime("%Y-%m-%d")
+            result.append((s, data.get(s, 0)))
+            d += timedelta(days=1)
+        return result
+
+    def delete_word(self, word: str):
+        self.conn.execute("DELETE FROM words WHERE word = ?", (word,))
+        self.conn.commit()
 
     def total_today(self):
         return self.total(datetime.now().strftime("%Y-%m-%d"))

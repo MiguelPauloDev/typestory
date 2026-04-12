@@ -7,31 +7,49 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { background: #0f0f0f; color: #e0e0e0; font-family: -apple-system, sans-serif; padding: 2rem; }
-  h1 { font-size: 1.8rem; font-weight: 600; margin-bottom: 0.25rem; }
+  .header { display: flex; align-items: center; gap: 10px; margin-bottom: 0.25rem; }
+  h1 { font-size: 1.8rem; font-weight: 600; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
   .sub { color: #888; font-size: 0.9rem; margin-bottom: 2rem; }
   .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.5rem; }
   .card { background: #1a1a1a; border-radius: 12px; padding: 1.5rem; }
   .card h2 { font-size: 1rem; color: #888; margin-bottom: 1rem; text-transform: uppercase; letter-spacing: 0.05em; }
   .big { font-size: 3rem; font-weight: 700; color: #fff; }
   .big-sub { font-size: 0.85rem; color: #555; margin-top: 0.25rem; }
-  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-  .bar-label { width: 120px; font-size: 0.85rem; color: #ccc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .bar-label-wide { width: 80px; font-size: 0.8rem; color: #ccc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .bar-label { width: 110px; font-size: 0.85rem; color: #ccc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 0; }
+  .bar-label-wide { width: 80px; font-size: 0.8rem; color: #ccc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 0; }
   .bar-track { flex: 1; background: #2a2a2a; border-radius: 4px; height: 8px; }
   .bar-fill { height: 8px; border-radius: 4px; background: #7c6af7; }
-  .bar-count { font-size: 0.8rem; color: #888; width: 40px; text-align: right; }
-  .date-form { margin-bottom: 2rem; display: flex; gap: 10px; align-items: center; }
+  .bar-count { font-size: 0.8rem; color: #888; width: 36px; text-align: right; flex-shrink: 0; }
+  .btn-del { background: none; border: none; color: #3a3a3a; cursor: pointer; font-size: 1.1rem; padding: 0 2px; line-height: 1; flex-shrink: 0; }
+  .btn-del:hover { color: #c0392b; }
+  .date-form { margin-bottom: 2rem; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   input[type=date] { background: #1a1a1a; border: 1px solid #333; color: #fff; padding: 0.5rem 1rem; border-radius: 8px; font-size: 0.9rem; }
   button { background: #7c6af7; color: #fff; border: none; padding: 0.5rem 1.2rem; border-radius: 8px; cursor: pointer; font-size: 0.9rem; }
+  .btn-quick { background: #222; color: #aaa; font-size: 0.8rem; padding: 0.4rem 0.8rem; }
+  .btn-quick:hover { background: #333; color: #fff; }
+  .btn-stop  { background: #c0392b; }
+  .btn-start { background: #27ae60; }
 </style>
 </head>
 <body>
-  <h1>TypeStory <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:{{ '#4caf50' if tracker_running else '#f44336' }};vertical-align:middle;margin-left:6px;" title="{{ 'Tracker a correr' if tracker_running else 'Tracker parado' }}"></span></h1>
+  <div class="header">
+    <h1>TypeStory</h1>
+    <span class="dot" style="background:{{ '#4caf50' if tracker_running else '#f44336' }};" title="{{ 'Tracker a correr' if tracker_running else 'Tracker parado' }}"></span>
+    <form method="post" action="/tracker/{{ 'stop' if tracker_running else 'start' }}">
+      <button type="submit" class="{{ 'btn-stop' if tracker_running else 'btn-start' }}">
+        {{ 'Parar tracker' if tracker_running else 'Iniciar tracker' }}
+      </button>
+    </form>
+  </div>
   <p class="sub">O que os teus dedos dizem sobre ti</p>
 
   <form class="date-form" method="get">
     <input type="date" name="date" value="{{ date }}">
     <button type="submit">Ver</button>
+    <a href="/?date={{ today }}"><button type="button" class="btn-quick">Hoje</button></a>
+    <a href="/?date={{ yesterday }}"><button type="button" class="btn-quick">Ontem</button></a>
   </form>
 
   <div class="grid">
@@ -47,14 +65,25 @@
     </div>
 
     <div class="card">
-      <h2>Top teclas</h2>
-      {% if top_keys %}
-        {% set max_k = top_keys[0][1] %}
-        {% for key, count in top_keys %}
+      <h2>Velocidade média</h2>
+      <div class="big">{{ wpm }}</div>
+      <div class="big-sub">palavras / minuto</div>
+    </div>
+
+    <div class="card" style="grid-column: span 2">
+      <h2>Top palavras — {{ date }}</h2>
+      {% if top_words %}
+        {% set max_w = top_words[0][1] %}
+        {% for word, count in top_words %}
         <div class="bar-row">
-          <span class="bar-label">{{ key }}</span>
-          <div class="bar-track"><div class="bar-fill" style="width:{{ (count/max_k*100)|int }}%; background:#f7a26a"></div></div>
+          <span class="bar-label">{{ word }}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:{{ (count/max_w*100)|int }}%"></div></div>
           <span class="bar-count">{{ count }}</span>
+          <form method="post" action="/word/delete" style="line-height:1;">
+            <input type="hidden" name="word" value="{{ word }}">
+            <input type="hidden" name="date" value="{{ date }}">
+            <button type="submit" class="btn-del" title="Apagar palavra">×</button>
+          </form>
         </div>
         {% endfor %}
       {% else %}
@@ -62,14 +91,14 @@
       {% endif %}
     </div>
 
-    <div class="card" style="grid-column: span 3">
-      <h2>Top palavras</h2>
-      {% if top_words %}
-        {% set max_w = top_words[0][1] %}
-        {% for word, count in top_words %}
+    <div class="card">
+      <h2>Top teclas</h2>
+      {% if top_keys %}
+        {% set max_k = top_keys[0][1] %}
+        {% for key, count in top_keys %}
         <div class="bar-row">
-          <span class="bar-label">{{ word }}</span>
-          <div class="bar-track"><div class="bar-fill" style="width:{{ (count/max_w*100)|int }}%"></div></div>
+          <span class="bar-label">{{ key }}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:{{ (count/max_k*100)|int }}%; background:#f7a26a"></div></div>
           <span class="bar-count">{{ count }}</span>
         </div>
         {% endfor %}
@@ -93,6 +122,44 @@
     </div>
 
     <div class="card" style="grid-column: span 3">
+      <h2>Calendário — últimas 16 semanas</h2>
+      <div style="display:grid; grid-template-rows: repeat(7, 11px); grid-auto-flow: column; gap: 2px;">
+        {% for day_str, count in heatmap %}
+        <div style="width:11px; height:11px; border-radius:2px; background:
+          {%- if count == 0 -%}#222
+          {%- elif count < 5 -%}#2d2a6e
+          {%- elif count < 15 -%}#4a44a8
+          {%- elif count < 30 -%}#6257c5
+          {%- else -%}#7c6af7
+          {%- endif -%};" title="{{ day_str }}: {{ count }} palavra{{ 's' if count != 1 else '' }}"></div>
+        {% endfor %}
+      </div>
+      <div style="display:flex; justify-content:space-between; margin-top:6px; font-size:0.7rem; color:#444;">
+        <span>← 16 semanas atrás</span><span>hoje →</span>
+      </div>
+    </div>
+
+    <div class="card" style="grid-column: span 2">
+      <h2>Top palavras — de sempre</h2>
+      {% if top_words_alltime %}
+        {% for word, count in top_words_alltime %}
+        <div class="bar-row">
+          <span class="bar-label">{{ word }}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:{{ (count/max_w_alltime*100)|int }}%"></div></div>
+          <span class="bar-count">{{ count }}</span>
+          <form method="post" action="/word/delete" style="line-height:1;">
+            <input type="hidden" name="word" value="{{ word }}">
+            <input type="hidden" name="date" value="{{ date }}">
+            <button type="submit" class="btn-del" title="Apagar palavra">×</button>
+          </form>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p style="color:#555">Ainda sem dados.</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
       <h2>Palavras por dia</h2>
       {% if per_day %}
         {% for day, count in per_day %}
