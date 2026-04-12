@@ -1,505 +1,97 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TypeStory</title>
-  <style>
-    /* ── Reset & base ─────────────────────────────────────────────── */
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-    :root {
-      --bg:        #0f1117;
-      --surface:   #1a1d27;
-      --surface2:  #21263a;
-      --border:    #2a2f45;
-      --accent:    #5b8dee;
-      --accent2:   #7c6af7;
-      --text:      #e2e8f0;
-      --muted:     #8892a4;
-      --green:     #4ade80;
-      --bar-bg:    #1e2235;
-      --radius:    12px;
-    }
-
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-      font-size: 15px;
-      line-height: 1.6;
-      min-height: 100vh;
-    }
-
-    /* ── Layout ───────────────────────────────────────────────────── */
-    header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 20px 32px;
-      border-bottom: 1px solid var(--border);
-      background: var(--surface);
-      position: sticky;
-      top: 0;
-      z-index: 10;
-    }
-
-    .logo {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 20px;
-      font-weight: 700;
-      letter-spacing: -0.3px;
-    }
-
-    .logo-icon {
-      width: 32px;
-      height: 32px;
-      background: linear-gradient(135deg, var(--accent), var(--accent2));
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 16px;
-    }
-
-    .date-picker-wrap {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      color: var(--muted);
-      font-size: 13px;
-    }
-
-    select#datePicker {
-      background: var(--surface2);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 6px 10px;
-      border-radius: 8px;
-      font-size: 13px;
-      cursor: pointer;
-      outline: none;
-      appearance: none;
-      -webkit-appearance: none;
-      padding-right: 28px;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238892a4' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: right 10px center;
-    }
-
-    select#datePicker:hover { border-color: var(--accent); }
-
-    main {
-      max-width: 1100px;
-      margin: 0 auto;
-      padding: 32px 24px 64px;
-    }
-
-    /* ── Cards ────────────────────────────────────────────────────── */
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 24px;
-    }
-
-    .card-title {
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.8px;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-bottom: 16px;
-    }
-
-    /* ── Stat row ─────────────────────────────────────────────────── */
-    .stats-row {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 16px;
-      margin-bottom: 24px;
-    }
-
-    .stat-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 20px 24px;
-    }
-
-    .stat-label {
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.8px;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-bottom: 8px;
-    }
-
-    .stat-value {
-      font-size: 36px;
-      font-weight: 700;
-      letter-spacing: -1px;
-      color: var(--text);
-      line-height: 1;
-    }
-
-    .stat-value .accent { color: var(--accent); }
-
-    /* ── Grid ─────────────────────────────────────────────────────── */
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 20px;
-      margin-bottom: 24px;
-    }
-
-    @media (max-width: 720px) {
-      .grid-2 { grid-template-columns: 1fr; }
-      header { padding: 16px; }
-      main { padding: 20px 16px 48px; }
-    }
-
-    /* ── Bar chart (hourly) ───────────────────────────────────────── */
-    .chart-wrap {
-      margin-bottom: 24px;
-    }
-
-    .bar-chart {
-      display: flex;
-      align-items: flex-end;
-      gap: 4px;
-      height: 120px;
-      padding-bottom: 24px;
-      position: relative;
-    }
-
-    .bar-col {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-end;
-      height: 100%;
-      position: relative;
-    }
-
-    .bar {
-      width: 100%;
-      background: linear-gradient(to top, var(--accent), var(--accent2));
-      border-radius: 3px 3px 0 0;
-      min-height: 2px;
-      transition: height 0.4s ease, opacity 0.2s;
-      cursor: default;
-    }
-
-    .bar:hover { opacity: 0.8; }
-
-    .bar-label {
-      position: absolute;
-      bottom: 0;
-      font-size: 9px;
-      color: var(--muted);
-      white-space: nowrap;
-    }
-
-    .bar-tooltip {
-      display: none;
-      position: absolute;
-      bottom: calc(100% + 6px);
-      left: 50%;
-      transform: translateX(-50%);
-      background: var(--surface2);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 4px 8px;
-      font-size: 11px;
-      white-space: nowrap;
-      pointer-events: none;
-      z-index: 5;
-    }
-
-    .bar-col:hover .bar-tooltip { display: block; }
-
-    /* ── Word list ────────────────────────────────────────────────── */
-    .word-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .word-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .word-rank {
-      width: 20px;
-      font-size: 11px;
-      color: var(--muted);
-      text-align: right;
-      flex-shrink: 0;
-    }
-
-    .word-text {
-      width: 110px;
-      font-size: 13px;
-      font-weight: 500;
-      flex-shrink: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .word-bar-wrap {
-      flex: 1;
-      background: var(--bar-bg);
-      border-radius: 4px;
-      height: 8px;
-      overflow: hidden;
-    }
-
-    .word-bar {
-      height: 100%;
-      background: linear-gradient(to right, var(--accent), var(--accent2));
-      border-radius: 4px;
-      transition: width 0.5s ease;
-    }
-
-    .word-count {
-      width: 36px;
-      text-align: right;
-      font-size: 12px;
-      color: var(--muted);
-      flex-shrink: 0;
-    }
-
-    /* ── Key list ─────────────────────────────────────────────────── */
-    .key-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .key-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .key-badge {
-      background: var(--surface2);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 3px 8px;
-      font-size: 12px;
-      font-family: "SF Mono", "Fira Mono", monospace;
-      min-width: 60px;
-      text-align: center;
-      flex-shrink: 0;
-    }
-
-    .key-bar-wrap {
-      flex: 1;
-      background: var(--bar-bg);
-      border-radius: 4px;
-      height: 8px;
-      overflow: hidden;
-    }
-
-    .key-bar {
-      height: 100%;
-      background: linear-gradient(to right, var(--accent2), #a78bfa);
-      border-radius: 4px;
-      transition: width 0.5s ease;
-    }
-
-    .key-count {
-      width: 48px;
-      text-align: right;
-      font-size: 12px;
-      color: var(--muted);
-      flex-shrink: 0;
-    }
-
-    /* ── Empty state ──────────────────────────────────────────────── */
-    .empty {
-      color: var(--muted);
-      font-size: 13px;
-      padding: 12px 0;
-      text-align: center;
-    }
-
-    /* ── Loading spinner ──────────────────────────────────────────── */
-    .spinner {
-      display: inline-block;
-      width: 14px;
-      height: 14px;
-      border: 2px solid var(--border);
-      border-top-color: var(--accent);
-      border-radius: 50%;
-      animation: spin 0.7s linear infinite;
-      vertical-align: middle;
-      margin-left: 8px;
-    }
-
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    .loading { opacity: 0.4; pointer-events: none; }
-  </style>
+<meta charset="UTF-8">
+<meta http-equiv="refresh" content="10">
+<title>TypeStory</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0f0f0f; color: #e0e0e0; font-family: -apple-system, sans-serif; padding: 2rem; }
+  h1 { font-size: 1.8rem; font-weight: 600; margin-bottom: 0.25rem; }
+  .sub { color: #888; font-size: 0.9rem; margin-bottom: 2rem; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.5rem; }
+  .card { background: #1a1a1a; border-radius: 12px; padding: 1.5rem; }
+  .card h2 { font-size: 1rem; color: #888; margin-bottom: 1rem; text-transform: uppercase; letter-spacing: 0.05em; }
+  .big { font-size: 3rem; font-weight: 700; color: #fff; }
+  .big-sub { font-size: 0.85rem; color: #555; margin-top: 0.25rem; }
+  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .bar-label { width: 120px; font-size: 0.85rem; color: #ccc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-label-wide { width: 80px; font-size: 0.8rem; color: #ccc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-track { flex: 1; background: #2a2a2a; border-radius: 4px; height: 8px; }
+  .bar-fill { height: 8px; border-radius: 4px; background: #7c6af7; }
+  .bar-count { font-size: 0.8rem; color: #888; width: 40px; text-align: right; }
+  .date-form { margin-bottom: 2rem; display: flex; gap: 10px; align-items: center; }
+  input[type=date] { background: #1a1a1a; border: 1px solid #333; color: #fff; padding: 0.5rem 1rem; border-radius: 8px; font-size: 0.9rem; }
+  button { background: #7c6af7; color: #fff; border: none; padding: 0.5rem 1.2rem; border-radius: 8px; cursor: pointer; font-size: 0.9rem; }
+</style>
 </head>
 <body>
+  <h1>TypeStory</h1>
+  <p class="sub">O que os teus dedos dizem sobre ti</p>
 
-<header>
-  <div class="logo">
-    <div class="logo-icon">⌨</div>
-    TypeStory
-  </div>
-  <div class="date-picker-wrap">
-    Viewing
-    <select id="datePicker">
-      {% for d in dates %}
-        <option value="{{ d }}" {% if d == today %}selected{% endif %}>
-          {{ d }}{% if d == today %} — today{% endif %}
-        </option>
-      {% endfor %}
-    </select>
-  </div>
-</header>
+  <form class="date-form" method="get">
+    <input type="date" name="date" value="{{ date }}">
+    <button type="submit">Ver</button>
+  </form>
 
-<main id="main">
-
-  <!-- Stats row -->
-  <div class="stats-row" id="statsRow">
-    <div class="stat-card">
-      <div class="stat-label">Words typed</div>
-      <div class="stat-value" id="wordCount">—</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">Keystrokes</div>
-      <div class="stat-value" id="keystrokeCount">—</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">Unique words</div>
-      <div class="stat-value" id="uniqueWords">—</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">Peak hour</div>
-      <div class="stat-value" id="peakHour">—</div>
-    </div>
-  </div>
-
-  <!-- Hourly chart -->
-  <div class="card chart-wrap">
-    <div class="card-title">Activity by hour</div>
-    <div class="bar-chart" id="hourlyChart"></div>
-  </div>
-
-  <!-- Words + Keys -->
-  <div class="grid-2">
+  <div class="grid">
     <div class="card">
-      <div class="card-title">Top 20 words</div>
-      <div id="wordList" class="word-list"></div>
+      <h2>Palavras — {{ date }}</h2>
+      <div class="big">{{ total }}</div>
     </div>
+
     <div class="card">
-      <div class="card-title">Top 10 keys</div>
-      <div id="keyList" class="key-list"></div>
+      <h2>Streak</h2>
+      <div class="big">{{ streak }}</div>
+      <div class="big-sub">dia{{ 's' if streak != 1 else '' }} consecutivo{{ 's' if streak != 1 else '' }}</div>
+    </div>
+
+    <div class="card">
+      <h2>Top teclas</h2>
+      {% if top_keys %}
+        {% set max_k = top_keys[0][1] %}
+        {% for key, count in top_keys %}
+        <div class="bar-row">
+          <span class="bar-label">{{ key }}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:{{ (count/max_k*100)|int }}%; background:#f7a26a"></div></div>
+          <span class="bar-count">{{ count }}</span>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p style="color:#555">Ainda sem dados para este dia.</p>
+      {% endif %}
+    </div>
+
+    <div class="card" style="grid-column: span 3">
+      <h2>Top palavras</h2>
+      {% if top_words %}
+        {% set max_w = top_words[0][1] %}
+        {% for word, count in top_words %}
+        <div class="bar-row">
+          <span class="bar-label">{{ word }}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:{{ (count/max_w*100)|int }}%"></div></div>
+          <span class="bar-count">{{ count }}</span>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p style="color:#555">Ainda sem dados para este dia.</p>
+      {% endif %}
+    </div>
+
+    <div class="card" style="grid-column: span 3">
+      <h2>Palavras por dia</h2>
+      {% if per_day %}
+        {% for day, count in per_day %}
+        <div class="bar-row">
+          <span class="bar-label-wide">{{ day }}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:{{ (count/max_per_day*100)|int }}%"></div></div>
+          <span class="bar-count">{{ count }}</span>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p style="color:#555">Ainda sem dados.</p>
+      {% endif %}
     </div>
   </div>
-
-</main>
-
-<script>
-  const datePicker = document.getElementById("datePicker");
-
-  async function load(day) {
-    document.getElementById("main").classList.add("loading");
-    const res  = await fetch(`/api/data?date=${day}`);
-    const data = await res.json();
-    document.getElementById("main").classList.remove("loading");
-    render(data);
-  }
-
-  function render(data) {
-    // ── Stats ──
-    const totalKeys = data.hourly.reduce((s, [, c]) => s + c, 0);
-    document.getElementById("wordCount").textContent      = fmt(data.word_count);
-    document.getElementById("keystrokeCount").textContent = fmt(totalKeys);
-    document.getElementById("uniqueWords").textContent    = fmt(data.top_words.length);
-
-    const peak = data.hourly.reduce((best, [h, c]) => c > best[1] ? [h, c] : best, [0, 0]);
-    document.getElementById("peakHour").textContent =
-      peak[1] > 0 ? `${String(peak[0]).padStart(2,"0")}h` : "—";
-
-    // ── Hourly chart ──
-    const chart  = document.getElementById("hourlyChart");
-    const maxVal = Math.max(...data.hourly.map(([, c]) => c), 1);
-    chart.innerHTML = data.hourly.map(([h, c]) => {
-      const pct = (c / maxVal * 100).toFixed(1);
-      const label = String(h).padStart(2, "0");
-      return `
-        <div class="bar-col">
-          <div class="bar-tooltip">${label}h · ${fmt(c)}</div>
-          <div class="bar" style="height:${pct}%"></div>
-          <span class="bar-label">${h % 3 === 0 ? label : ""}</span>
-        </div>`;
-    }).join("");
-
-    // ── Top words ──
-    const wl     = document.getElementById("wordList");
-    const maxW   = data.top_words[0]?.[1] || 1;
-    if (data.top_words.length === 0) {
-      wl.innerHTML = `<div class="empty">No words recorded yet</div>`;
-    } else {
-      wl.innerHTML = data.top_words.map(([word, count], i) => `
-        <div class="word-row">
-          <span class="word-rank">${i + 1}</span>
-          <span class="word-text">${esc(word)}</span>
-          <div class="word-bar-wrap">
-            <div class="word-bar" style="width:${(count/maxW*100).toFixed(1)}%"></div>
-          </div>
-          <span class="word-count">${fmt(count)}</span>
-        </div>`).join("");
-    }
-
-    // ── Top keys ──
-    const kl   = document.getElementById("keyList");
-    const maxK = data.top_keys[0]?.[1] || 1;
-    if (data.top_keys.length === 0) {
-      kl.innerHTML = `<div class="empty">No keystrokes recorded yet</div>`;
-    } else {
-      kl.innerHTML = data.top_keys.map(([key, count]) => `
-        <div class="key-row">
-          <span class="key-badge">${esc(key)}</span>
-          <div class="key-bar-wrap">
-            <div class="key-bar" style="width:${(count/maxK*100).toFixed(1)}%"></div>
-          </div>
-          <span class="key-count">${fmt(count)}</span>
-        </div>`).join("");
-    }
-  }
-
-  function fmt(n) {
-    return n.toLocaleString("en");
-  }
-
-  function esc(s) {
-    return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-  }
-
-  datePicker.addEventListener("change", () => load(datePicker.value));
-
-  // Initial load
-  load(datePicker.value);
-
-  // Auto-refresh every 30 s when viewing today
-  setInterval(() => {
-    const today = new Date().toISOString().slice(0, 10);
-    if (datePicker.value === today) load(today);
-  }, 30_000);
-</script>
 </body>
 </html>
