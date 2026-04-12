@@ -106,6 +106,23 @@ class Database:
                 break
         return count
 
+    def activity_by_hour(self, date_str=None):
+        if date_str:
+            rows = self.conn.execute(
+                "SELECT strftime('%H', timestamp) as h, COUNT(*) as n "
+                "FROM keystrokes WHERE timestamp LIKE ? GROUP BY h",
+                (f"{date_str}%",)
+            ).fetchall()
+        else:
+            rows = self.conn.execute(
+                "SELECT strftime('%H', timestamp) as h, COUNT(*) as n "
+                "FROM keystrokes GROUP BY h"
+            ).fetchall()
+        data = {str(h).zfill(2): 0 for h in range(24)}
+        for hour, count in rows:
+            data[hour] = count
+        return [(h, data[h]) for h in sorted(data)]
+
     def total_today(self):
         return self.total(datetime.now().strftime("%Y-%m-%d"))
 

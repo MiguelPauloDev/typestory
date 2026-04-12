@@ -26,7 +26,7 @@
 </style>
 </head>
 <body>
-  <h1>TypeStory</h1>
+  <h1>TypeStory <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:{{ '#4caf50' if tracker_running else '#f44336' }};vertical-align:middle;margin-left:6px;" title="{{ 'Tracker a correr' if tracker_running else 'Tracker parado' }}"></span></h1>
   <p class="sub">O que os teus dedos dizem sobre ti</p>
 
   <form class="date-form" method="get">
@@ -76,6 +76,20 @@
       {% else %}
         <p style="color:#555">Ainda sem dados para este dia.</p>
       {% endif %}
+    </div>
+
+    <div class="card" style="grid-column: span 3">
+      <h2>Actividade por hora</h2>
+      <div style="display:flex; align-items:flex-end; gap:3px; height:70px; margin-bottom:4px;">
+        {% for hour, count in activity %}
+        <div style="flex:1; background:#7c6af7; border-radius:2px 2px 0 0; height:{{ [1, (count/max_activity*100)|int]|max }}%; opacity:{{ '1' if count else '0.1' }};" title="{{ hour }}h — {{ count }} teclas"></div>
+        {% endfor %}
+      </div>
+      <div style="display:flex; gap:3px;">
+        {% for hour, count in activity %}
+        <div style="flex:1; text-align:center; font-size:0.5rem; color:#555;">{{ hour }}</div>
+        {% endfor %}
+      </div>
     </div>
 
     <div class="card" style="grid-column: span 3">

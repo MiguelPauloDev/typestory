@@ -1,4 +1,6 @@
 #!/usr/bin/env python3.11
+import os
+from pathlib import Path
 from flask import Flask, render_template, request
 from database import Database
 from datetime import datetime
@@ -21,6 +23,17 @@ def clean_key(raw: str) -> str:
         return raw[1].upper()
     return raw
 
+def tracker_running() -> bool:
+    pid_file = Path.home() / ".typestory" / "tracker.pid"
+    if not pid_file.exists():
+        return False
+    try:
+        pid = int(pid_file.read_text().strip())
+        os.kill(pid, 0)
+        return True
+    except (ProcessLookupError, ValueError, OSError):
+        return False
+
 @app.route("/")
 def index():
     date_str  = request.args.get("date", datetime.now().strftime("%Y-%m-%d"))
@@ -29,7 +42,9 @@ def index():
     total     = db.total(date_str)
     per_day   = db.words_per_day()
     streak    = db.streak()
-    max_per_day = max((n for _, n in per_day), default=1)
+    activity  = db.activity_by_hour(date_str=date_str)
+    max_per_day  = max((n for _, n in per_day), default=1)
+    max_activity = max((n for _, n in activity), default=1)
     return render_template("index.html",
         date=date_str,
         top_words=top_words,
@@ -38,6 +53,9 @@ def index():
         per_day=per_day,
         max_per_day=max_per_day,
         streak=streak,
+        activity=activity,
+        max_activity=max_activity,
+        tracker_running=tracker_running(),
     )
 
 if __name__ == "__main__":
