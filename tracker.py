@@ -40,7 +40,7 @@ def _check_accessibility() -> bool:
 def _commit_loop():
     while not _stop_commit.wait(5):
         try:
-            db.conn.commit()
+            db.flush()
         except Exception as e:
             log.error("commit loop error: %s", e)
 
@@ -97,7 +97,7 @@ def main():
         finally:
             _stop_commit.set()
             _flush_word()
-            db.conn.commit()
+            db.flush()
             pid_file.unlink(missing_ok=True)
             log.info("Listener stopped.")
 

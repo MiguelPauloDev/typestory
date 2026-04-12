@@ -2,7 +2,16 @@
 <html lang="pt">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="refresh" content="10">
+<script>
+  (function() {
+    var y = sessionStorage.getItem('scrollY');
+    if (y !== null) { window.scrollTo(0, parseInt(y)); sessionStorage.removeItem('scrollY'); }
+    setTimeout(function() {
+      sessionStorage.setItem('scrollY', window.scrollY);
+      location.reload();
+    }, 10000);
+  })();
+</script>
 <title>TypeStory</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -31,6 +40,8 @@
   .btn-quick:hover { background: #333; color: #fff; }
   .btn-stop  { background: #c0392b; }
   .btn-start { background: #27ae60; }
+  a.btn-quick { display: inline-block; text-decoration: none; background: #222; color: #aaa; font-size: 0.8rem; padding: 0.4rem 0.8rem; border-radius: 8px; }
+  a.btn-quick:hover { background: #333; color: #fff; }
 </style>
 </head>
 <body>
@@ -48,8 +59,8 @@
   <form class="date-form" method="get">
     <input type="date" name="date" value="{{ date }}">
     <button type="submit">Ver</button>
-    <a href="/?date={{ today }}"><button type="button" class="btn-quick">Hoje</button></a>
-    <a href="/?date={{ yesterday }}"><button type="button" class="btn-quick">Ontem</button></a>
+    <a href="/?date={{ today }}" class="btn-quick">Hoje</a>
+    <a href="/?date={{ yesterday }}" class="btn-quick">Ontem</a>
   </form>
 
   <div class="grid">

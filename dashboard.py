@@ -1,5 +1,6 @@
 #!/usr/bin/env python3.11
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -12,6 +13,7 @@ app = Flask(__name__)
 db = Database()
 
 TRACKER_PATH = Path(__file__).parent / "tracker.py"
+_DATE_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 
 KEY_NAMES = {
     "Key.space": "Espaço", "Key.backspace": "Backspace", "Key.enter": "Enter",
@@ -34,9 +36,12 @@ def tracker_running() -> bool:
         return False
     try:
         pid = int(pid_file.read_text().strip())
-        os.kill(pid, 0)
-        return True
-    except (ProcessLookupError, ValueError, OSError):
+        result = subprocess.run(
+            ["ps", "-p", str(pid), "-o", "command="],
+            capture_output=True, text=True, timeout=1
+        )
+        return "tracker.py" in result.stdout
+    except Exception:
         return False
 
 @app.route("/tracker/start", methods=["POST"])
@@ -68,7 +73,8 @@ def delete_word():
 def index():
     today     = datetime.now().strftime("%Y-%m-%d")
     yesterday = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
-    date_str  = request.args.get("date", today)
+    raw_date  = request.args.get("date", today)
+    date_str  = raw_date if _DATE_RE.match(raw_date) else today
     top_words = db.top_words(date_str=date_str)
     top_words_alltime = db.top_words(date_str=None, limit=15)
     top_keys  = [(clean_key(k), n) for k, n in db.top_keys(date_str=date_str)]
@@ -78,8 +84,8 @@ def index():
     activity  = db.activity_by_hour(date_str=date_str)
     wpm       = db.wpm_estimate(date_str)
     heatmap   = db.heatmap_data()
-    max_per_day  = max((n for _, n in per_day), default=1)
-    max_activity = max((n for _, n in activity), default=1)
+    max_per_day   = max((n for _, n in per_day), default=1)
+    max_activity  = max((n for _, n in activity), default=1)
     max_w_alltime = top_words_alltime[0][1] if top_words_alltime else 1
     return render_template("index.html",
         date=date_str,
