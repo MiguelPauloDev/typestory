@@ -250,7 +250,7 @@ class Database:
                 "GROUP BY day ORDER BY n DESC LIMIT 1"
             ).fetchone()
             days = self.conn.execute(
-                "SELECT DISTINCT DATE(timestamp) FROM words ORDER BY day"
+                "SELECT DISTINCT DATE(timestamp) as day FROM words ORDER BY day"
             ).fetchall()
         best_streak, current, prev = 0, 0, None
         for (day_str,) in days:
