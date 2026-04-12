@@ -210,8 +210,12 @@
       });
       document.addEventListener('mousemove', function(e) {
         if (tip.style.display === 'block') {
-          tip.style.left = (e.clientX + 14) + 'px';
-          tip.style.top  = (e.clientY - 36) + 'px';
+          var x = e.clientX + 14;
+          var y = e.clientY - 36;
+          if (x + tip.offsetWidth > window.innerWidth - 10) x = e.clientX - tip.offsetWidth - 14;
+          if (y < 10) y = e.clientY + 14;
+          tip.style.left = x + 'px';
+          tip.style.top  = y + 'px';
         }
       });
     })();
