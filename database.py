@@ -56,8 +56,11 @@ class Database:
         self._init_tables()
 
     def _init_tables(self):
-        with self._lock:
+        try:
             self.conn.execute("PRAGMA journal_mode=WAL")
+        except Exception:
+            pass  # persiste de sessões anteriores; falha se DB está bloqueada
+        with self._lock:
             self.conn.executescript("""
                 CREATE TABLE IF NOT EXISTS keystrokes (
                     id        INTEGER PRIMARY KEY AUTOINCREMENT,
