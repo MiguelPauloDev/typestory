@@ -61,24 +61,26 @@
     <button type="submit">Ver</button>
     <a href="/?date={{ today }}" class="btn-quick">Hoje</a>
     <a href="/?date={{ yesterday }}" class="btn-quick">Ontem</a>
+    <a href="/?date={{ today }}&week=1" class="btn-quick">Esta semana: {{ week_total }}</a>
   </form>
 
   <div class="grid">
     <div class="card">
       <h2>Palavras — {{ date }}</h2>
       <div class="big">{{ total }}</div>
+      <div class="big-sub">{{ week_total }} esta semana</div>
     </div>
 
     <div class="card">
       <h2>Streak</h2>
       <div class="big">{{ streak }}</div>
-      <div class="big-sub">dia{{ 's' if streak != 1 else '' }} consecutivo{{ 's' if streak != 1 else '' }}</div>
+      <div class="big-sub">melhor: {{ records.best_streak }} dia{{ 's' if records.best_streak != 1 else '' }}</div>
     </div>
 
     <div class="card">
       <h2>Velocidade média</h2>
       <div class="big">{{ wpm }}</div>
-      <div class="big-sub">palavras / minuto</div>
+      <div class="big-sub">{{ backspace_pct }}% backspace · melhor dia: {{ records.best_day_count }} palavras</div>
     </div>
 
     <div class="card" style="grid-column: span 2">
@@ -122,7 +124,7 @@
       <h2>Actividade por hora</h2>
       <div style="display:flex; align-items:flex-end; gap:3px; height:70px; margin-bottom:4px;">
         {% for hour, count in activity %}
-        <div style="flex:1; background:#7c6af7; border-radius:2px 2px 0 0; height:{{ [1, (count/max_activity*100)|int]|max }}%; opacity:{{ '1' if count else '0.1' }};" title="{{ hour }}h — {{ count }} teclas"></div>
+        <div style="flex:1; background:{{ '#f7a26a' if count == max_activity and count > 0 else '#7c6af7' }}; border-radius:2px 2px 0 0; height:{{ [1, (count/max_activity*100)|int]|max }}%; opacity:{{ '1' if count else '0.1' }};" title="{{ hour }}h — {{ count }} teclas{{ ' ★' if count == max_activity and count > 0 else '' }}"></div>
         {% endfor %}
       </div>
       <div style="display:flex; gap:3px;">

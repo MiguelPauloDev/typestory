@@ -82,8 +82,11 @@ def index():
     per_day   = db.words_per_day()
     streak    = db.streak()
     activity  = db.activity_by_hour(date_str=date_str)
-    wpm       = db.wpm_estimate(date_str)
-    heatmap   = db.heatmap_data()
+    wpm            = db.wpm_estimate(date_str)
+    backspace_pct  = db.backspace_ratio(date_str)
+    week_total     = db.total_week(date_str)
+    records        = db.personal_records()
+    heatmap        = db.heatmap_data()
     max_per_day   = max((n for _, n in per_day), default=1)
     max_activity  = max((n for _, n in activity), default=1)
     max_w_alltime = top_words_alltime[0][1] if top_words_alltime else 1
@@ -102,6 +105,9 @@ def index():
         activity=activity,
         max_activity=max_activity,
         wpm=wpm,
+        backspace_pct=backspace_pct,
+        week_total=week_total,
+        records=records,
         heatmap=heatmap,
         tracker_running=tracker_running(),
     )

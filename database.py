@@ -57,6 +57,7 @@ class Database:
 
     def _init_tables(self):
         with self._lock:
+            self.conn.execute("PRAGMA journal_mode=WAL")
             self.conn.executescript("""
                 CREATE TABLE IF NOT EXISTS keystrokes (
                     id        INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -208,6 +209,57 @@ class Database:
             result.append((s, data.get(s, 0)))
             d += timedelta(days=1)
         return result
+
+    def total_week(self, date_str: str) -> int:
+        if not _valid_date(date_str):
+            return 0
+        from datetime import date, timedelta
+        d = date.fromisoformat(date_str)
+        week_start = d - timedelta(days=d.weekday())
+        week_end   = week_start + timedelta(days=6)
+        with self._lock:
+            row = self.conn.execute(
+                "SELECT COUNT(*) FROM words WHERE DATE(timestamp) BETWEEN ? AND ?",
+                (week_start.strftime("%Y-%m-%d"), week_end.strftime("%Y-%m-%d"))
+            ).fetchone()
+        return row[0] if row else 0
+
+    def backspace_ratio(self, date_str: str) -> int:
+        if not _valid_date(date_str):
+            return 0
+        with self._lock:
+            total = self.conn.execute(
+                "SELECT COUNT(*) FROM keystrokes WHERE timestamp LIKE ?",
+                (f"{date_str}%",)
+            ).fetchone()[0]
+            backs = self.conn.execute(
+                "SELECT COUNT(*) FROM keystrokes "
+                "WHERE key = 'Key.backspace' AND timestamp LIKE ?",
+                (f"{date_str}%",)
+            ).fetchone()[0]
+        return round(backs / total * 100) if total else 0
+
+    def personal_records(self) -> dict:
+        from datetime import date, timedelta
+        with self._lock:
+            best_day = self.conn.execute(
+                "SELECT DATE(timestamp) as day, COUNT(*) as n FROM words "
+                "GROUP BY day ORDER BY n DESC LIMIT 1"
+            ).fetchone()
+            days = self.conn.execute(
+                "SELECT DISTINCT DATE(timestamp) FROM words ORDER BY day"
+            ).fetchall()
+        best_streak, current, prev = 0, 0, None
+        for (day_str,) in days:
+            d = date.fromisoformat(day_str)
+            current = current + 1 if prev and (d - prev).days == 1 else 1
+            best_streak = max(best_streak, current)
+            prev = d
+        return {
+            "best_day_count": best_day[1] if best_day else 0,
+            "best_day_date":  best_day[0] if best_day else "—",
+            "best_streak":    best_streak,
+        }
 
     def total_today(self):
         return self.total(datetime.now().strftime("%Y-%m-%d"))
