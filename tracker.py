@@ -1,105 +1,155 @@
 #!/usr/bin/env python3.11
-"""TypeStory — keyboard tracker for macOS."""
+"""TypeStory keyboard tracker."""
 
+import json
+import logging
 import os
+import signal
 import sys
 import time
-import logging
-import threading
-import unicodedata
-from pathlib import Path
-from datetime import datetime
+from datetime import date, datetime
+from logging.handlers import RotatingFileHandler
 
-LOG_DIR = Path.home() / ".typestory"
-LOG_DIR.mkdir(exist_ok=True)
+from pynput import keyboard
 
-logging.basicConfig(
-    filename=LOG_DIR / "tracker.log",
-    level=logging.INFO,
-    format="%(asctime)s %(message)s"
-)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DB_PATH  = os.path.join(BASE_DIR, "typestory.db")
+LOG_PATH = os.path.join(BASE_DIR, "tracker.log")
+PID_PATH = os.path.join(BASE_DIR, "tracker.pid")
+CFG_PATH = os.path.join(BASE_DIR, "config.json")
+
+_handler = RotatingFileHandler(LOG_PATH, maxBytes=5*1024*1024, backupCount=3)
+_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+logging.basicConfig(level=logging.INFO, handlers=[_handler])
 log = logging.getLogger(__name__)
 
-sys.path.insert(0, str(Path(__file__).parent))
-from database import Database
+_Key = keyboard.Key
+_MOD_NAMES = {
+    _Key.cmd: "Cmd", _Key.cmd_r: "Cmd",
+    _Key.shift: "Shift", _Key.shift_r: "Shift",
+    _Key.ctrl: "Ctrl", _Key.ctrl_r: "Ctrl",
+    _Key.alt: "Alt", _Key.alt_r: "Alt",
+}
+try:
+    _MOD_NAMES[_Key.alt_gr] = "Alt"
+except AttributeError:
+    pass
+_ALL_MODS = set(_MOD_NAMES.keys())
+_MOD_ORDER = ["Cmd", "Ctrl", "Shift", "Alt"]
 
-db = Database()
-_current_word = []
-_stop_commit = threading.Event()
+import sqlite3
 
-def _check_accessibility() -> bool:
+def _load_config():
     try:
-        import ctypes
-        lib = ctypes.cdll.LoadLibrary(
-            "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices"
-        )
-        return bool(lib.AXIsProcessTrusted())
+        with open(CFG_PATH) as f:
+            return json.load(f)
     except Exception:
-        return True
+        return {}
 
-def _commit_loop():
-    while not _stop_commit.wait(5):
+def _is_enabled():
+    return _load_config().get("tracker_enabled", True)
+
+def _get_conn():
+    conn = sqlite3.connect(DB_PATH, timeout=10)
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("""CREATE TABLE IF NOT EXISTS keystrokes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        key TEXT NOT NULL,
+        timestamp TEXT NOT NULL,
+        date TEXT NOT NULL
+    )""")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_w_date ON keystrokes(date)")
+    conn.commit()
+    return conn
+
+_conn = None
+_pending = []
+_FLUSH_EVERY = 20
+
+def _flush():
+    global _conn, _pending
+    if not _pending:
+        return
+    try:
+        if _conn is None:
+            _conn = _get_conn()
+        _conn.executemany(
+            "INSERT INTO keystrokes (key, timestamp, date) VALUES (?,?,?)",
+            _pending,
+        )
+        _conn.commit()
+        _pending.clear()
+    except Exception as e:
+        log.error("DB flush error: %s", e)
         try:
-            db.flush()
-        except Exception as e:
-            log.error("commit loop error: %s", e)
+            _conn.close()
+        except Exception:
+            pass
+        _conn = None
 
-def _is_word_char(char: str) -> bool:
-    cat = unicodedata.category(char)
-    return cat.startswith('L') or cat.startswith('N')
+def _key_name(key):
+    if hasattr(key, "char") and key.char:
+        return key.char.upper()
+    return str(key).replace("Key.", "").capitalize()
 
-def _flush_word():
-    global _current_word
-    if _current_word:
-        word = "".join(_current_word).lower()
-        if sum(c.isalpha() for c in word) >= 3:
-            db.save_word(word)
-    _current_word = []
+_held = set()
+_last_shortcut = None
+_DEDUP_WINDOW = 0.05
 
 def on_press(key):
-    try:
-        from pynput.keyboard import Key
-        db.save_keystroke(str(key))
+    global _last_shortcut
+    if not _is_enabled():
+        return
+    now_ts = datetime.now().isoformat(timespec="seconds")
+    now_day = date.today().isoformat()
+    now_t = time.monotonic()
+    if key in _ALL_MODS:
+        _held.add(key)
+        return
+    if _held:
+        mods = [m for m in _MOD_ORDER if any(_MOD_NAMES.get(k) == m for k in _held)]
+        ks = "+".join(mods + [_key_name(key)])
+        if _last_shortcut and _last_shortcut[0] == ks and (now_t - _last_shortcut[1]) < _DEDUP_WINDOW:
+            return
+        _last_shortcut = (ks, now_t)
+        _pending.append((ks, now_ts, now_day))
+    else:
+        if hasattr(key, "char") and key.char and key.char.isprintable():
+            _pending.append((key.char.lower(), now_ts, now_day))
+    if len(_pending) >= _FLUSH_EVERY:
+        _flush()
 
-        if hasattr(key, "char") and key.char:
-            if _is_word_char(key.char):
-                _current_word.append(key.char)
-            else:
-                _flush_word()
-        elif key in (Key.space, Key.enter, Key.tab):
-            _flush_word()
-        elif key == Key.backspace:
-            if _current_word:
-                _current_word.pop()
-    except Exception as e:
-        log.error("on_press error: %s", e)
+def on_release(key):
+    _held.discard(key)
+
+def _shutdown(signum, frame):
+    log.info("Signal %s - flushing and exiting", signum)
+    _flush()
+    try:
+        os.remove(PID_PATH)
+    except FileNotFoundError:
+        pass
+    sys.exit(0)
+
+signal.signal(signal.SIGTERM, _shutdown)
+signal.signal(signal.SIGINT, _shutdown)
 
 def main():
-    from pynput import keyboard
-    if not _check_accessibility():
-        msg = ("AVISO: Python não tem permissão de Acessibilidade.\n"
-               "Abre Definições > Privacidade e Segurança > Acessibilidade "
-               "e adiciona o Terminal (ou Python).")
-        print(msg)
-        log.warning(msg)
-    pid_file = LOG_DIR / "tracker.pid"
-    pid_file.write_text(str(os.getpid()))
-    log.info("TypeStory tracker started.")
-    print("TypeStory a correr... Prime Ctrl+C para parar.")
-    t = threading.Thread(target=_commit_loop, daemon=True)
-    t.start()
-    with keyboard.Listener(on_press=on_press) as listener:
-        log.info("Keyboard listener active.")
-        try:
-            listener.join()
-        except Exception as exc:
-            log.exception("Listener error: %s", exc)
-        finally:
-            _stop_commit.set()
-            _flush_word()
-            db.flush()
-            pid_file.unlink(missing_ok=True)
-            log.info("Listener stopped.")
+    with open(PID_PATH, "w") as f:
+        f.write(str(os.getpid()))
+    log.info("TypeStory tracker starting (PID %s)", os.getpid())
+    listener = keyboard.Listener(on_press=on_press, on_release=on_release)
+    listener.start()
+    try:
+        while True:
+            time.sleep(5)
+            _flush()
+    except SystemExit:
+        pass
+    finally:
+        listener.stop()
+        _flush()
+        log.info("Tracker stopped")
 
 if __name__ == "__main__":
     main()
