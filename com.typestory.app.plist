@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  TypeStory — launchd agent para auto-start no login do macOS
+  ============================================================
+  Instalar:
+    cp com.typestory.app.plist ~/Library/LaunchAgents/
+    launchctl load ~/Library/LaunchAgents/com.typestory.app.plist
+
+  Remover:
+    launchctl unload ~/Library/LaunchAgents/com.typestory.app.plist
+    rm ~/Library/LaunchAgents/com.typestory.app.plist
+
+  Ver logs:
+    tail -f ~/.typestory/launchd.log
+
+  NOTA: Edita os caminhos <string>...</string> se o teu Python ou
+  o projecto estiverem noutros directórios.
+-->
+<plist version="1.0">
+<dict>
+  <!-- Identificador único do agente -->
+  <key>Label</key>
+  <string>com.typestory.app</string>
+
+  <!-- Comando a executar: start.sh start -->
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>TYPESTORY_DIR/start.sh</string>
+    <string>start</string>
+  </array>
+
+  <!-- Directório de trabalho — ALTERAR para o teu caminho -->
+  <key>WorkingDirectory</key>
+  <string>TYPESTORY_DIR</string>
+
+  <!-- Arrancar automaticamente no login -->
+  <key>RunAtLoad</key>
+  <true/>
+
+  <!-- Não reiniciar automaticamente se falhar (evita loops) -->
+  <key>KeepAlive</key>
+  <false/>
+
+  <!-- Ficheiros de log do launchd (separados dos logs da app) -->
+  <key>StandardOutPath</key>
+  <string>TYPESTORY_DATADIR/launchd.log</string>
+  <key>StandardErrorPath</key>
+  <string>TYPESTORY_DATADIR/launchd.log</string>
+</dict>
+</plist>

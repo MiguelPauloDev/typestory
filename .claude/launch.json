@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "Dashboard",
+      "runtimeExecutable": "python3.11",
+      "runtimeArgs": ["dashboard.py"],
+      "port": 7777
+    },
+    {
+      "name": "Tracker",
+      "runtimeExecutable": "python3.11",
+      "runtimeArgs": ["tracker.py"],
+      "port": null
+    }
+  ]
+}

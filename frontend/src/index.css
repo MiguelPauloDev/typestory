@@ -1,0 +1,171 @@
+@import "tailwindcss";
+@plugin "tailwindcss-animate";
+@custom-variant dark (&:is(.dark *));
+
+/* ── Tailwind v4 theme mapping ────────────────────────────────────────────── */
+/* Variables are mapped directly (no hsl() wrapper) so opacity modifiers      */
+/* like bg-primary/10 work correctly via CSS color-mix()                      */
+
+@theme inline {
+  --radius-sm:  calc(var(--radius) * 0.6);
+  --radius-md:  calc(var(--radius) * 0.8);
+  --radius-lg:  var(--radius);
+  --radius-xl:  calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  --color-background:            var(--background);
+  --color-foreground:            var(--foreground);
+  --color-card:                  var(--card);
+  --color-card-foreground:       var(--card-foreground);
+  --color-popover:               var(--popover);
+  --color-popover-foreground:    var(--popover-foreground);
+  --color-primary:               var(--primary);
+  --color-primary-foreground:    var(--primary-foreground);
+  --color-secondary:             var(--secondary);
+  --color-secondary-foreground:  var(--secondary-foreground);
+  --color-muted:                 var(--muted);
+  --color-muted-foreground:      var(--muted-foreground);
+  --color-accent:                var(--accent);
+  --color-accent-foreground:     var(--accent-foreground);
+  --color-destructive:           var(--destructive);
+  --color-border:                var(--border);
+  --color-input:                 var(--input);
+  --color-ring:                  var(--ring);
+  --color-chart-1:               var(--chart-1);
+  --color-chart-2:               var(--chart-2);
+  --color-chart-3:               var(--chart-3);
+  --color-chart-4:               var(--chart-4);
+  --color-chart-5:               var(--chart-5);
+  --color-stat-tile:             var(--stat-tile);
+}
+
+/* ── Theme tokens (zinc base, oklch) ──────────────────────────────────────── */
+
+:root {
+  --radius: 0.625rem;
+
+  /* Zinc light */
+  --background:            oklch(0.972 0.002 286);  /* off-white — cria Z-depth vs card */
+  --foreground:            oklch(0.141 0.005 285.823);
+  --card:                  oklch(1 0 0);             /* branco puro — mais próximo do foreground */
+  --card-foreground:       oklch(0.141 0.005 285.823);
+  --popover:               oklch(1 0 0);
+  --popover-foreground:    oklch(0.141 0.005 285.823);
+
+  /* Primary: roxo TypeStory */
+  --primary:               oklch(0.72 0.18 270);
+  --primary-foreground:    oklch(1 0 0);
+
+  --secondary:             oklch(0.961 0.002 286);
+  --secondary-foreground:  oklch(0.141 0.005 285.823);
+  --muted:                 oklch(0.961 0.002 286);
+  --muted-foreground:      oklch(0.40 0.012 286);  /* elevado para melhor contraste WCAG */
+  --accent:                oklch(0.961 0.002 286);
+  --accent-foreground:     oklch(0.141 0.005 285.823);
+
+  --destructive:           oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(1 0 0);
+
+  --border:                oklch(0 0 0 / 10%);
+  --input:                 oklch(0 0 0 / 12%);
+  --ring:                  oklch(0.72 0.18 270 / 50%);
+
+  /* Chart tokens */
+  --chart-1:               oklch(0.72 0.18 270);
+  --chart-2:               oklch(0.60 0.14 200);
+  --chart-3:               oklch(0.55 0.16 150);
+  --chart-4:               oklch(0.65 0.18 50);
+  --chart-5:               oklch(0.60 0.20 30);
+
+  --stat-tile:             oklch(0.961 0.003 278);  /* #F2F2F3 */
+
+  /* Heatmap scale — light */
+  --heatmap-0:             oklch(0.93 0.002 286);
+  --heatmap-1:             oklch(0.78 0.10  270);
+  --heatmap-2:             oklch(0.66 0.15  270);
+  --heatmap-3:             oklch(0.58 0.18  270);
+  --heatmap-4:             var(--primary);
+}
+
+.dark {
+  /* Zinc dark */
+  --background:            oklch(0.141 0.005 285.823);
+  --foreground:            oklch(0.985 0 0);
+  --card:                  oklch(0.21 0.006 285.885);
+  --card-foreground:       oklch(0.985 0 0);
+  --popover:               oklch(0.21 0.006 285.885);
+  --popover-foreground:    oklch(0.985 0 0);
+
+  --primary:               oklch(0.72 0.18 270);
+  --primary-foreground:    oklch(1 0 0);
+
+  --secondary:             oklch(0.274 0.006 286.033);
+  --secondary-foreground:  oklch(0.985 0 0);
+  --muted:                 oklch(0.274 0.006 286.033);
+  --muted-foreground:      oklch(0.705 0.015 286.067);
+  --accent:                oklch(0.274 0.006 286.033);
+  --accent-foreground:     oklch(0.985 0 0);
+
+  --destructive:           oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.985 0 0);
+
+  --border:                oklch(1 0 0 / 6%);
+  --input:                 oklch(1 0 0 / 8%);
+  --ring:                  oklch(0.72 0.18 270 / 50%);
+
+  --stat-tile:             oklch(0.255 0.006 286);  /* dark equivalent */
+
+  /* Heatmap scale — dark */
+  --heatmap-0:             oklch(0.22 0.006 286);
+  --heatmap-1:             oklch(0.32 0.10  270);
+  --heatmap-2:             oklch(0.46 0.16  270);
+  --heatmap-3:             oklch(0.58 0.19  270);
+  --heatmap-4:             var(--primary);
+}
+
+/* ── Base styles ──────────────────────────────────────────────────────────── */
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    box-sizing: border-box;
+  }
+  body {
+    @apply bg-background text-foreground;
+    -webkit-tap-highlight-color: transparent;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* ── Scrollbars ───────────────────────────────────────────────────────────── */
+
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: oklch(0 0 0 / 15%); border-radius: 99px; }
+.dark ::-webkit-scrollbar-thumb { background: oklch(1 0 0 / 15%); }
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* ── Chart bar animation ──────────────────────────────────────────────────── */
+
+@keyframes bar-grow {
+  from { height: 0; opacity: 0; }
+  to   { opacity: var(--bar-opacity); }
+}
+
+@keyframes progress-grow {
+  from { transform: translateX(-100%); }
+}
+
+/* ── Utilities ────────────────────────────────────────────────────────────── */
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0;
+  margin: -1px; overflow: hidden; clip: rect(0,0,0,0);
+  white-space: nowrap; border-width: 0;
+}

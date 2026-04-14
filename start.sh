@@ -8,6 +8,15 @@ TRACKER_PID="$DATA_DIR/tracker.pid"
 DASHBOARD_PID="$DATA_DIR/dashboard.pid"
 PORT="${TYPESTORY_PORT:-7777}"
 
+# ── Python: usa o Homebrew 3.11 se disponível, caso contrário python3 ──
+if [[ -x "/opt/homebrew/bin/python3.11" ]]; then
+  PYTHON="/opt/homebrew/bin/python3.11"
+elif command -v python3.11 &>/dev/null; then
+  PYTHON="$(command -v python3.11)"
+else
+  PYTHON="$(command -v python3)"
+fi
+
 # ── Colours ───────────────────────────────────────────────────────────
 GREEN='\033[0;32m'; YELLOW='\033[1;33m'; RED='\033[0;31m'; NC='\033[0m'
 info()  { echo -e "${GREEN}[TypeStory]${NC} $*"; }
@@ -36,16 +45,16 @@ stop_pid() {
 }
 
 check_python() {
-  if ! command -v python3 &>/dev/null; then
-    error "python3 not found. Install it via: brew install python"
+  if [[ ! -x "$PYTHON" ]]; then
+    error "Python 3.11 não encontrado. Instala via: brew install python@3.11"
     exit 1
   fi
 }
 
 check_deps() {
-  python3 -c "import pynput, flask" 2>/dev/null && return
+  "$PYTHON" -c "import pynput, flask, flask_cors" 2>/dev/null && return
   warn "Missing dependencies. Installing from requirements.txt…"
-  pip3 install -r "$SCRIPT_DIR/requirements.txt" --quiet
+  "$PYTHON" -m pip install -r "$SCRIPT_DIR/requirements.txt" --quiet
 }
 
 check_accessibility() {
@@ -70,7 +79,7 @@ do_start() {
     warn "Tracker is already running (PID $(cat "$TRACKER_PID"))."
   else
     cd "$SCRIPT_DIR"
-    nohup python3 tracker.py >> "$DATA_DIR/tracker.log" 2>&1 &
+    nohup "$PYTHON" tracker.py >> "$DATA_DIR/tracker.log" 2>&1 &
     info "Tracker started (PID $!)."
   fi
 
@@ -78,11 +87,11 @@ do_start() {
     warn "Dashboard is already running (PID $(cat "$DASHBOARD_PID"))."
   else
     cd "$SCRIPT_DIR"
-    nohup python3 dashboard.py >> "$DATA_DIR/dashboard.log" 2>&1 &
+    nohup "$PYTHON" dashboard.py >> "$DATA_DIR/dashboard.log" 2>&1 &
     info "Dashboard started (PID $!)."
-    # Give Flask a moment to bind the port.
-    sleep 1
-    if pid_alive "$DASHBOARD_PID"; then
+    # Give Flask a moment to bind the port and write the PID file.
+    sleep 4
+    if lsof -i ":${PORT}" -sTCP:LISTEN &>/dev/null; then
       info "Dashboard available at http://localhost:${PORT}"
       open "http://localhost:${PORT}" 2>/dev/null || true
     else

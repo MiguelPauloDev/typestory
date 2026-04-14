@@ -11,7 +11,7 @@ A lightweight local keystroke and word tracker for macOS. Runs quietly in the ba
 
 ## Installation
 
-**1 — Clone and install dependencies**
+**1 — Clone and install Python dependencies**
 
 ```bash
 git clone https://github.com/YOUR_USERNAME/typestory.git
@@ -19,13 +19,26 @@ cd typestory
 pip3 install -r requirements.txt
 ```
 
-**2 — Grant Accessibility permission** *(required for key capture)*
+> On first run `pyspellchecker` downloads its word lists (~5 MB) — requires internet access once.
+
+**2 — Build the frontend**
+
+```bash
+cd frontend
+npm install
+npm run build
+cd ..
+```
+
+> Requires [Node.js 18+](https://nodejs.org). Only needs to be done once (or after updates).
+
+**3 — Grant Accessibility permission** *(required for key capture)*
 
 > System Settings → Privacy & Security → Accessibility → click **+** → add **Terminal** (or your terminal app) → enable the toggle.
 
 See the [Accessibility section](#accessibility-permission-macos) below for a step-by-step guide.
 
-**3 — Start TypeStory**
+**4 — Start TypeStory**
 
 ```bash
 bash start.sh
@@ -62,6 +75,8 @@ TYPESTORY_PORT=8888 bash start.sh
 
 **Passwords are not captured.** macOS prevents `pynput` from reading keystrokes in password fields system-wide.
 
+**Pasted text is not tracked.** Text inserted via Cmd+V is not captured — only keys physically typed on the keyboard are recorded.
+
 ---
 
 ## Dashboard
@@ -77,7 +92,7 @@ TYPESTORY_PORT=8888 bash start.sh
 | Top 10 keys | Most-pressed keys with counts |
 
 Use the **date selector** in the header to browse any past day.
-The dashboard **auto-refreshes every 30 seconds** while viewing today.
+The dashboard **auto-refreshes every 10 seconds** while viewing today.
 
 ---
 
@@ -113,6 +128,30 @@ typestory/
 ```
 
 Data is stored in `~/.typestory/data.db` (SQLite). You can open it with any SQLite browser.
+
+---
+
+## Auto-start on login (optional)
+
+To have TypeStory start automatically every time you log into your Mac:
+
+```bash
+# 1. Edit the plist — replace TYPESTORY_DIR with your actual path
+#    e.g. /Users/yourname/typestory
+sed -i '' "s|TYPESTORY_DIR|$(pwd)|g; s|TYPESTORY_DATADIR|$HOME/.typestory|g" \
+    com.typestory.app.plist
+
+# 2. Install the launch agent
+cp com.typestory.app.plist ~/Library/LaunchAgents/
+launchctl load ~/Library/LaunchAgents/com.typestory.app.plist
+```
+
+To remove auto-start:
+
+```bash
+launchctl unload ~/Library/LaunchAgents/com.typestory.app.plist
+rm ~/Library/LaunchAgents/com.typestory.app.plist
+```
 
 ---
 
