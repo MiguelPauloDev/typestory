@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pt">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TypeStory</title>
+    <meta name="description" content="O teu diário de teclado. Estatísticas diárias de teclas, palavras, atalhos e actividade." />
+    <script>
+      (function(){
+        var t=localStorage.getItem("theme");
+        if(t==="dark"||(!t&&window.matchMedia("(prefers-color-scheme: dark)").matches))
+          document.documentElement.classList.add("dark");
+      })();
+    </script>
+    <script type="module" crossorigin src="/assets/index-D-pi90Yp.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-2v2poyOj.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
