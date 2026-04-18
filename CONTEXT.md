@@ -1,6 +1,6 @@
 # TypeStory — Contexto do Projecto
 
-> Actualizado: 2026-04-14
+ Actualizado: 2026-04-18
 
 ---
 
@@ -14,7 +14,8 @@ TypeStory é um diário de teclado pessoal para macOS. Corre silenciosamente em 
 
 | Camada | Tecnologia |
 |---|---|
-| Tracker | Python 3.11, pynput, Quartz (macOS) |
+| Tracker | Swift (CGEventTap, Input Monitoring) — binário compilado `tracker` |
+| Menu bar | Python 3.11, rumps 0.4.0 |
 | Backend / API | Flask 3, Flask-CORS, SQLite (WAL mode) |
 | Frontend | React 19, TypeScript, Vite 8 |
 | Estilos | Tailwind CSS v4, tailwindcss-animate |
@@ -28,11 +29,14 @@ TypeStory é um diário de teclado pessoal para macOS. Corre silenciosamente em 
 
 ```
 typestory/
-├── tracker.py          — Processo de captura de teclado (pynput)
+├── tracker.swift       — Código fonte do tracker (Swift, CGEventTap, Input Monitoring)
+├── tracker             — Binário compilado (build_tracker.sh)
+├── build_tracker.sh    — Compila tracker.swift → tracker
+├── menubar.py          — Menu bar app (rumps): ícone ⌨️ N, popover com stats live
 ├── dashboard.py        — Servidor Flask: API REST + serve frontend estático
 ├── database.py         — Wrapper SQLite thread-safe com toda a lógica de queries
-├── start.sh            — CLI para start/stop/restart/status dos dois processos
-├── requirements.txt    — pynput, flask, flask-cors, pyspellchecker
+├── start.sh            — CLI para start/stop/restart/status dos três processos
+├── requirements.txt    — flask, flask-cors, pyspellchecker, rumps
 ├── com.typestory.app.plist — Template launchd para auto-start no login macOS
 │
 └── frontend/
@@ -73,22 +77,22 @@ typestory/
 ### Backend
 
 **Flask serve o React build directamente**
-`dashboard.py` serve `frontend/dist` como static folder. Não há proxy de desenvolvimento em produção — `npm run build` → Flask serve. Evita CORS em prod e simplifica o deploy.
+`dashboard.py` serve `frontend/dist` como static folder. Não há proxy de desenvolvimento em produção — `npm run build` → Flask serve. Evita CORS em prod e simplifica o deploy. CORS restrito a `http://localhost:7777`.
 
 **SQLite com conexões thread-local**
-`database.py` usa `threading.local()` para uma conexão por thread. O tracker e o Flask correm em threads separadas e o SQLite em WAL mode permite reads concorrentes sem lock.
+`database.py` usa `threading.local()` para uma conexão por thread. O tracker Swift e o Flask escrevem/lêem concorrentemente com WAL mode — sem lock de escrita entre processos.
 
-**Tracker como processo separado**
-O tracker (`tracker.py`) corre como processo independente com PID em `~/.typestory/tracker.pid`. O Flask controla o start/stop via subprocess/signal. Assim o dashboard pode reiniciar sem perder o tracker.
+**Swift tracker com CGEventTap e Input Monitoring**
+O tracker é um binário Swift nativo (`tracker`) que usa `CGEventTap` para capturar keystrokes. Requer permissão **Input Monitoring** (não Accessibility). Flush para SQLite a cada 5 segundos em batch. Handles `tapDisabledByTimeout` (re-enable automático) e `tapDisabledByUserInput` (tenta re-enable; se falhar, faz shutdown limpo).
 
-**Quartz para sincronizar modificadores (Cmd+Tab fix)**
-O macOS não entrega o `key_release` do Cmd quando o utilizador muda de app com Cmd+Tab. O tracker usa a API Quartz (`CGEventSourceFlagsState`) para verificar o estado real do hardware. Fallback de 5 segundos se Quartz não estiver disponível.
+**Menu bar app com rumps**
+`menubar.py` corre como 3º processo. Lê SQLite directamente (sem depender do Flask) a cada 5 segundos. Mostra: ícone `⌨️ N`, estado do tracker (● / ○), total de palavras, top word, top 3 atalhos com labels PT (⌘C Copiar, etc.), botão dashboard, toggle tracker.
 
 **Spell checker para filtrar palavras inválidas**
 `pyspellchecker` filtra palavras sem sentido das listas. `TECH_WHITELIST` garante que termos técnicos (flask, react, sql…) não são filtrados. Stop words filtram-se só na exibição, não na gravação.
 
-**PID e SIGTERM em ambos os processos**
-Tanto `tracker.py` como `dashboard.py` escrevem PID em `~/.typestory/*.pid` e têm handlers SIGTERM para cleanup limpo (flush do buffer de palavras antes de sair no tracker).
+**PID e SIGTERM nos três processos**
+`tracker`, `dashboard.py` e `menubar.py` escrevem PID em `~/.typestory/*.pid` e têm handlers SIGTERM para shutdown limpo.
 
 **Log rotation com RotatingFileHandler**
 Ambos os processos usam `RotatingFileHandler` (5 MB × 3 backups) para evitar logs infinitos.
@@ -144,30 +148,50 @@ Anel SVG R=43, strokeWidth=7. `requestAnimationFrame` + `stroke-dashoffset` CSS 
 
 | Bug | Causa | Solução |
 |---|---|---|
-| Cmd+Tab deixa Cmd preso | macOS não entrega `key_release` de Cmd ao trocar app | Quartz `CGEventSourceFlagsState` verifica estado real; fallback timeout 5s |
-| Servidor stale após mudar `database.py` | `start.sh restart` não matava o processo anterior com falha | `lsof -ti :7777 \| xargs kill -9` força kill antes de reiniciar |
-| HeatmapCard mostrava "2025" no título | Ano extraído de `heatmap[0][0].slice(0,4)` que era "2025-12-29" (2ª antes de Jan 1) | `new Date().getFullYear()` directo |
-| Label "Dez" aparecia no heatmap | Semana começa em 29 Dez por alinhamento a segunda-feira | Células antes de Jan 1 renderizadas como `<div>` transparente; labels ignoram semanas pré-Jan |
+| Cmd+Tab deixa Cmd preso | macOS não entrega `key_release` de Cmd ao trocar app | Swift tracker usa flags nativas do CGEvent — sem necessidade de Quartz fallback |
+| Servidor stale após mudar `database.py` | `start.sh restart` não matava o processo anterior | `lsof -ti :7777 \| xargs kill -9` força kill antes de reiniciar |
+| HeatmapCard mostrava "2025" no título | Ano extraído de `heatmap[0][0].slice(0,4)` | `new Date().getFullYear()` directo |
+| Label "Dez" aparecia no heatmap | Semana começa em 29 Dez por alinhamento a segunda-feira | Células antes de Jan 1 renderizadas como `<div>` transparente |
 | Mobile: header transbordava | ~187px de botões num espaço de ~106px | Lang toggle `hidden sm:flex`; texto do botão tracker `hidden sm:inline` |
-| Dashboard PID nunca escrito | `dashboard.py` não escrevia PID → `start.sh stop` não conseguia matar o processo | PID write + SIGTERM handler + finally cleanup adicionados ao `__main__` block |
+| Dashboard PID nunca escrito | `dashboard.py` não escrevia PID → `start.sh stop` não funcionava | PID write + SIGTERM handler + finally cleanup no `__main__` block |
 | WPM inflacionado | Query contava modificadores e atalhos como "teclas" | Filtro `AND key NOT LIKE 'Key.%' AND key NOT LIKE '%+%'` |
-| pyspellchecker silenciosamente ausente | Não estava em `requirements.txt` → `_SPELL_OK = False` → todas as strings aceites | Adicionado `pyspellchecker>=0.7.2` ao `requirements.txt` |
-| Tracker não fazia flush ao sair | SIGTERM terminava o processo sem commitar o buffer de palavras em memória | SIGTERM/SIGINT handlers chamam `_flush_word()` + `db.flush()` antes de `SystemExit` |
+| pyspellchecker silenciosamente ausente | Não estava em `requirements.txt` | Adicionado `pyspellchecker>=0.7.2` ao `requirements.txt` |
+| Tracker não fazia flush ao sair | SIGTERM terminava sem commitar buffer de palavras | `shutdown()` no Swift chama `flushNow()` antes de `exit(0)` |
+| `tracker_running()` sempre False | Verificava `"tracker.py"` no processo mas binário Swift chama-se `"tracker"` | `"tracker.py"` → `"tracker"` em `dashboard.py` |
+| `tapDisabledByUserInput` silencioso | Tracker ficava vivo mas surdo sem aviso | Re-enable tentado; se falhar → `shutdown()` limpo |
 
 ---
 
-## Estado actual (2026-04-14)
+## Estado actual (2026-04-18)
 
-- Dashboard completo com 7 cards: StatsGrid, WordsCard, KeysCard, ActivityCard, AllTimeWords, DiversityCard, NewWordsCard
+### Beta v0.2 publicado no GitHub
+
+**Tracker**
+- Swift nativo com CGEventTap + Input Monitoring (substituiu pynput)
+- Flush em batch a cada 5s, resiliente a tapDisabledByTimeout e tapDisabledByUserInput
+- Schema SQLite idêntico ao database.py
+
+**Menu bar**
+- `menubar.py` com rumps 0.4.0, timer de 5s
+- Ícone `⌨️ N` com total de palavras live
+- Popover: estado (● / ○), total, top word, top 3 atalhos com labels PT (⌘C Copiar, etc.)
+- Toggle Iniciar/Parar tracker, botão Abrir dashboard
+- `os.environ['LSUIElement'] = '1'` para esconder do Dock quando lançado via nohup
+- **Problema pendente:** quando corrido directamente pelo Terminal (`python3.11 menubar.py`), o ícone do Python aparece no Dock — comportamento normal do macOS para scripts GUI; não acontece com `nohup`/`start.sh`
+
+**Dashboard**
+- 7 cards completos: StatsGrid, WordsCard, KeysCard, ActivityCard, AllTimeWords, DiversityCard, NewWordsCard
 - NewWordsCard: tab "Novas" (pills) + tab "Em destaque" (ratio ranking colorido)
 - DiversityCard com donut animado, comparação com média, tooltips, i18n
-- Escala tipográfica auditada e normalizada (5 tamanhos, sem órfãos)
-- Lang toggle em desktop (header) e mobile (dropdown `MoreHorizontal`)
-- Banner offline quando API não responde mas dados anteriores ainda visíveis
-- PID + SIGTERM handlers em ambos os processos (tracker + dashboard)
-- Log rotation com RotatingFileHandler (5 MB × 3 backups)
-- Template launchd (`com.typestory.app.plist`) para auto-start no login
-- Todos os P0–P3 da auditoria pré-beta resolvidos
+- Lang toggle desktop (header) e mobile (dropdown)
+- Banner offline quando API não responde
+- CORS restrito a localhost:7777
+
+**Infra**
+- 3 processos geridos por `start.sh` (tracker, dashboard, menubar)
+- PID + SIGTERM handlers nos três processos
+- Log rotation 5 MB × 3 backups
+- Dead code removido: templates/index.html, save_word(), check_accessibility, pynput
 
 ---
 
@@ -202,11 +226,17 @@ Anel SVG R=43, strokeWidth=7. `requestAnimationFrame` + `stroke-dashoffset` CSS 
 
 ## Próximos passos planeados
 
+**v1.0 — prioridade imediata**
+- Cartão de partilha — imagem exportável com stats do dia (HTML Canvas → PNG)
+  * Visual dark, tipografia forte, top 3 palavras como pills, logótipo TypeStory
+  * Botão "Partilhar" no dashboard, download directo
 - Screenshot real para substituir o placeholder no README
-- Testar em dark mode com todos os cards
-- Verificar acessibilidade (contraste, aria-labels) em todos os componentes
-- Avaliar reintrodução do HeatmapCard (possivelmente como página separada ou drawer)
-- Considerar sparkline de histórico de diversidade no DiversityCard quando houver dados suficientes (o campo `diversity_history` já está no payload)
+
+**Backlog**
+- Heatmap anual — página dedicada ou drawer (componente existe, dados no payload)
+- Sparkline de histórico de diversidade no DiversityCard (`diversity_history` já no payload)
+- Records pessoais com card dedicado no dashboard
+- Filtro por app activa (requer alteração ao schema SQLite)
 
 ---
 
@@ -236,6 +266,6 @@ launchctl load ~/Library/LaunchAgents/com.typestory.app.plist
 ## Dados e privacidade
 
 - Tudo local: `~/.typestory/data.db` (SQLite)
-- Logs: `~/.typestory/tracker.log`, `~/.typestory/dashboard.log`
-- PID files: `~/.typestory/tracker.pid`, `~/.typestory/dashboard.pid`
+- Logs: `~/.typestory/tracker.log`, `~/.typestory/dashboard.log`, `~/.typestory/menubar.log`
+- PID files: `~/.typestory/tracker.pid`, `~/.typestory/dashboard.pid`, `~/.typestory/menubar.pid`
 - Reset completo: botão "Reset all data" no header (requer confirmação digitando "ZERAR"/"RESET")
