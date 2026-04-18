@@ -72,14 +72,18 @@ check_accessibility() {
 do_start() {
   check_python
   check_deps
-  check_accessibility
   mkdir -p "$DATA_DIR"
 
   if pid_alive "$TRACKER_PID"; then
     warn "Tracker is already running (PID $(cat "$TRACKER_PID"))."
   else
     cd "$SCRIPT_DIR"
-    nohup "$PYTHON" tracker.py >> "$DATA_DIR/tracker.log" 2>&1 &
+    if [[ -x "$SCRIPT_DIR/tracker" ]]; then
+      nohup "$SCRIPT_DIR/tracker" >> "$DATA_DIR/tracker.log" 2>&1 &
+    else
+      check_accessibility
+      nohup "$PYTHON" tracker.py >> "$DATA_DIR/tracker.log" 2>&1 &
+    fi
     info "Tracker started (PID $!)."
   fi
 
