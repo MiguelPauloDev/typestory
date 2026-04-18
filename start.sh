@@ -6,6 +6,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DATA_DIR="$HOME/.typestory"
 TRACKER_PID="$DATA_DIR/tracker.pid"
 DASHBOARD_PID="$DATA_DIR/dashboard.pid"
+MENUBAR_PID="$DATA_DIR/menubar.pid"
 PORT="${TYPESTORY_PORT:-7777}"
 
 # ── Python: usa o Homebrew 3.11 se disponível, caso contrário python3 ──
@@ -57,17 +58,6 @@ check_deps() {
   "$PYTHON" -m pip install -r "$SCRIPT_DIR/requirements.txt" --quiet
 }
 
-check_accessibility() {
-  # Quick check: try to list trusted accessibility clients.
-  # This is informational only — pynput will fail loudly if not granted.
-  if ! osascript -e 'tell application "System Events" to get name of first process' \
-       &>/dev/null 2>&1; then
-    warn "Accessibility permission may not be granted."
-    warn "Go to: System Settings → Privacy & Security → Accessibility"
-    warn "Add Terminal (or your terminal app) and enable it."
-  fi
-}
-
 # ── Commands ──────────────────────────────────────────────────────────
 do_start() {
   check_python
@@ -81,7 +71,6 @@ do_start() {
     if [[ -x "$SCRIPT_DIR/tracker" ]]; then
       nohup "$SCRIPT_DIR/tracker" >> "$DATA_DIR/tracker.log" 2>&1 &
     else
-      check_accessibility
       nohup "$PYTHON" tracker.py >> "$DATA_DIR/tracker.log" 2>&1 &
     fi
     info "Tracker started (PID $!)."
@@ -97,15 +86,23 @@ do_start() {
     sleep 4
     if lsof -i ":${PORT}" -sTCP:LISTEN &>/dev/null; then
       info "Dashboard available at http://localhost:${PORT}"
-      open "http://localhost:${PORT}" 2>/dev/null || true
     else
       error "Dashboard failed to start. Check $DATA_DIR/dashboard.log"
     fi
   fi
+
+  if pid_alive "$MENUBAR_PID"; then
+    warn "Menu bar is already running (PID $(cat "$MENUBAR_PID"))."
+  else
+    cd "$SCRIPT_DIR"
+    nohup "$PYTHON" menubar.py >> "$DATA_DIR/menubar.log" 2>&1 &
+    info "Menu bar started (PID $!)."
+  fi
 }
 
 do_stop() {
-  stop_pid "$TRACKER_PID"  "Tracker"
+  stop_pid "$MENUBAR_PID"   "Menu bar"
+  stop_pid "$TRACKER_PID"   "Tracker"
   stop_pid "$DASHBOARD_PID" "Dashboard"
 }
 
@@ -119,6 +116,11 @@ do_status() {
     info "Dashboard: running (PID $(cat "$DASHBOARD_PID")) → http://localhost:${PORT}"
   else
     warn "Dashboard: stopped"
+  fi
+  if pid_alive "$MENUBAR_PID"; then
+    info "Menu bar : running (PID $(cat "$MENUBAR_PID"))"
+  else
+    warn "Menu bar : stopped"
   fi
 }
 
