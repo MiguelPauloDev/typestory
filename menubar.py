@@ -137,7 +137,7 @@ class TypeStoryApp(rumps.App):
 
         self._refresh()
 
-    @rumps.timer(30)
+    @rumps.timer(5)
     def _tick(self, _):
         self._refresh()
 
