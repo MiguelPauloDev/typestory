@@ -114,13 +114,6 @@ class TypeStoryApp(rumps.App):
 
         self._refresh()
 
-    def run(self):
-        import AppKit
-        AppKit.NSApp.setActivationPolicy_(
-            AppKit.NSApplicationActivationPolicyAccessory
-        )
-        super().run()
-
     @rumps.timer(30)
     def _tick(self, _):
         self._refresh()
