@@ -31,10 +31,26 @@ STOP_WORDS = {
 
 _MOD_SYMBOLS = {"Cmd": "⌘", "Ctrl": "⌃", "Opt": "⌥", "Shift": "⇧"}
 
+_SHORTCUT_LABELS = {
+    "Cmd+C": "Copiar",       "Cmd+V": "Colar",
+    "Cmd+Z": "Desfazer",     "Cmd+S": "Guardar",
+    "Cmd+X": "Cortar",       "Cmd+A": "Selec. tudo",
+    "Cmd+Shift+Z": "Refazer","Cmd+W": "Fechar",
+    "Cmd+Q": "Sair app",     "Cmd+N": "Novo",
+    "Cmd+T": "Nova aba",     "Cmd+F": "Procurar",
+}
+
 def _pretty_shortcut(key: str) -> str:
     parts = key.split("+")
     mods  = "".join(_MOD_SYMBOLS.get(p, p) for p in parts[:-1])
     return mods + parts[-1]
+
+def _shortcut_line(key: str, n: int) -> str:
+    symbol = _pretty_shortcut(key)
+    label  = _SHORTCUT_LABELS.get(key, "")
+    if label:
+        return f"{symbol}  {label}  × {n}"
+    return f"{symbol}  × {n}"
 
 def _query(sql, params=()):
     if not DB_PATH.exists():
@@ -92,18 +108,23 @@ class TypeStoryApp(rumps.App):
     def __init__(self):
         super().__init__("⌨️ —", quit_button=None)
 
+        self._item_status    = rumps.MenuItem("○ Tracker parado", callback=None)
         self._item_total     = rumps.MenuItem("—", callback=None)
         self._item_word      = rumps.MenuItem("—", callback=None)
+        self._item_sh_header = rumps.MenuItem("Atalhos", callback=None)
         self._item_sh        = [rumps.MenuItem("—", callback=None) for _ in range(3)]
         self._item_dashboard = rumps.MenuItem("Abrir dashboard", callback=self.open_dashboard)
         self._item_toggle    = rumps.MenuItem("Iniciar tracker", callback=self.toggle_tracker)
         self._item_quit      = rumps.MenuItem("Sair", callback=self.quit_app)
 
         self.menu = [
+            self._item_status,
+            None,
             self._item_total,
             None,
             self._item_word,
             None,
+            self._item_sh_header,
             self._item_sh[0],
             self._item_sh[1],
             self._item_sh[2],
@@ -131,17 +152,17 @@ class TypeStoryApp(rumps.App):
             f"💬  \"{word}\" × {count}" if word else "💬  sem dados ainda"
         )
 
+        running = _tracker_running()
+        self._item_status.title = "● A registar" if running else "○ Tracker parado"
+        self._item_toggle.title = "Parar tracker" if running else "Iniciar tracker"
+
         shortcuts = _top_shortcuts_today()
         for i, item in enumerate(self._item_sh):
             if i < len(shortcuts):
                 key, n = shortcuts[i]
-                item.title = f"    {_pretty_shortcut(key)} × {n}"
+                item.title = _shortcut_line(key, n)
             else:
-                item.title = ""
-                item.hidden = True if hasattr(item, "hidden") else None
-
-        running = _tracker_running()
-        self._item_toggle.title = "Parar tracker" if running else "Iniciar tracker"
+                item.title = "—"
 
     def open_dashboard(self, _):
         subprocess.run(["open", f"http://localhost:{PORT}"])
