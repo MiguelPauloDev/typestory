@@ -52,7 +52,7 @@ check_python() {
 }
 
 check_deps() {
-  "$PYTHON" -c "import pynput, flask, flask_cors" 2>/dev/null && return
+  "$PYTHON" -c "import flask, flask_cors" 2>/dev/null && return
   warn "Missing dependencies. Installing from requirements.txt…"
   "$PYTHON" -m pip install -r "$SCRIPT_DIR/requirements.txt" --quiet
 }

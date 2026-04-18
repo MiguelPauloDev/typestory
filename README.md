@@ -1,11 +1,8 @@
 # TypeStory
 
-A lightweight local keystroke and word tracker for macOS. Runs quietly in the background and shows your typing patterns — words, keys, and daily activity — in a clean dark-mode dashboard. **All data stays on your machine.**
-
----
-
-<!-- Replace with a real screenshot after first run -->
-![TypeStory dashboard screenshot](https://placehold.co/900x500/0f1117/5b8dee?text=TypeStory+Dashboard)
+A lightweight local keystroke and word tracker for macOS. Runs quietly in the
+background and shows your typing patterns — words, keys, and daily activity —
+in a clean dashboard. **All data stays on your machine.**
 
 ---
 
@@ -16,29 +13,22 @@ A lightweight local keystroke and word tracker for macOS. Runs quietly in the ba
 ```bash
 git clone https://github.com/YOUR_USERNAME/typestory.git
 cd typestory
-pip3 install -r requirements.txt
+pip3 install flask flask-cors
 ```
 
-> On first run `pyspellchecker` downloads its word lists (~5 MB) — requires internet access once.
-
-**2 — Build the frontend**
+**2 — Build the tracker**
 
 ```bash
-cd frontend
-npm install
-npm run build
-cd ..
+bash build_tracker.sh
 ```
 
-> Requires [Node.js 18+](https://nodejs.org). Only needs to be done once (or after updates).
+> Requires Xcode Command Line Tools (`xcode-select --install`). Only needed once.
 
-**3 — Grant Accessibility permission** *(required for key capture)*
+**3 — Grant Input Monitoring permission** *(required for key capture)*
 
-> System Settings → Privacy & Security → Accessibility → click **+** → add **Terminal** (or your terminal app) → enable the toggle.
+> System Settings → Privacy & Security → Input Monitoring → click **+** → add your terminal app → enable the toggle.
 
-See the [Accessibility section](#accessibility-permission-macos) below for a step-by-step guide.
-
-**4 — Start TypeStory**
+Then start TypeStory:
 
 ```bash
 bash start.sh
@@ -51,13 +41,13 @@ The dashboard opens automatically at **http://localhost:7777**.
 ## Usage
 
 ```bash
-bash start.sh           # start tracker + dashboard (default)
-bash start.sh stop      # stop both processes
+bash start.sh           # start tracker + dashboard
+bash start.sh stop      # stop both
 bash start.sh restart   # restart both
-bash start.sh status    # check if they're running
+bash start.sh status    # check if running
 ```
 
-The port can be changed with an environment variable:
+Change the port:
 
 ```bash
 TYPESTORY_PORT=8888 bash start.sh
@@ -73,80 +63,52 @@ TYPESTORY_PORT=8888 bash start.sh
 | Reconstructed words | `~/.typestory/data.db` |
 | Process logs | `~/.typestory/tracker.log` / `dashboard.log` |
 
-**Passwords are not captured.** macOS prevents `pynput` from reading keystrokes in password fields system-wide.
-
-**Pasted text is not tracked.** Text inserted via Cmd+V is not captured — only keys physically typed on the keyboard are recorded.
+**Passwords are not captured.** macOS prevents key capture in secure input fields system-wide.  
+**Pasted text is not tracked.** Only keys physically typed on the keyboard are recorded.
 
 ---
 
 ## Dashboard
 
-| Panel | Description |
-|-------|-------------|
-| Words typed | Total words for the selected day |
-| Keystrokes | Total key presses |
-| Unique words | Distinct words (after stop-word filtering) |
-| Peak hour | Hour with most activity |
+| Card | Description |
+|------|-------------|
+| Words today | Total words for the selected day |
+| Streak | Consecutive days with activity |
+| WPM | Estimated typing speed (alphanumeric keys only) |
+| Corrections | Backspace percentage |
+| Top words | Most-used words for the day (stop words excluded) |
+| Top keys / shortcuts | Most-pressed keys and combos (⌘⇧⌥) |
 | Activity by hour | Bar chart across all 24 hours |
-| Top 20 words | Most-used words (articles and prepositions excluded) |
-| Top 10 keys | Most-pressed keys with counts |
+| All-time words | Top words across all history |
+| Vocabulary | % unique words vs repeated, with historical average |
+| New words | Words typed for the first time today |
 
-Use the **date selector** in the header to browse any past day.
-The dashboard **auto-refreshes every 10 seconds** while viewing today.
-
----
-
-## Accessibility permission (macOS)
-
-Keystroke capture requires Accessibility access. Without it the tracker starts but records nothing.
-
-1. Open **System Settings** (macOS 13+) or **System Preferences** (macOS 12)
-2. Go to **Privacy & Security → Accessibility**
-3. Click the **lock icon** and authenticate
-4. Click **+** and add your terminal app:
-   - **Terminal.app** → `/Applications/Utilities/Terminal.app`
-   - **iTerm2** → `/Applications/iTerm.app`
-   - **VS Code** → `/Applications/Visual Studio Code.app`
-5. Make sure the toggle next to the app is **enabled**
-6. Restart the tracker: `bash start.sh restart`
-
-> If you're running TypeStory from a virtual environment or a custom Python install, you may need to add that Python binary instead.
+Use the arrows in the header to browse past days. The dashboard auto-refreshes every 10 seconds.
 
 ---
 
-## Project structure
+## Input Monitoring permission (macOS)
 
-```
-typestory/
-├── tracker.py        # background key listener (pynput)
-├── dashboard.py      # Flask web server (localhost:7777)
-├── database.py       # SQLite read/write logic
-├── start.sh          # start | stop | restart | status
-├── requirements.txt
-└── templates/
-    └── index.html    # single-page dashboard (no external CSS)
-```
+Key capture requires Input Monitoring access.
 
-Data is stored in `~/.typestory/data.db` (SQLite). You can open it with any SQLite browser.
+1. Open **System Settings**
+2. Go to **Privacy & Security → Input Monitoring**
+3. Click **+** and add your terminal app (Terminal.app, iTerm2, VS Code, etc.)
+4. Enable the toggle next to it
+5. Restart the tracker: `bash start.sh restart`
 
 ---
 
 ## Auto-start on login (optional)
 
-To have TypeStory start automatically every time you log into your Mac:
-
 ```bash
-# 1. Edit the plist — replace TYPESTORY_DIR with your actual path
-#    e.g. /Users/yourname/typestory
 sed -i '' "s|TYPESTORY_DIR|$(pwd)|g; s|TYPESTORY_DATADIR|$HOME/.typestory|g" \
     com.typestory.app.plist
-
-# 2. Install the launch agent
 cp com.typestory.app.plist ~/Library/LaunchAgents/
 launchctl load ~/Library/LaunchAgents/com.typestory.app.plist
 ```
 
-To remove auto-start:
+To remove:
 
 ```bash
 launchctl unload ~/Library/LaunchAgents/com.typestory.app.plist
@@ -155,19 +117,35 @@ rm ~/Library/LaunchAgents/com.typestory.app.plist
 
 ---
 
+## Project structure
+
+```
+typestory/
+├── tracker.swift     # keyboard listener (CGEventTap, Input Monitoring)
+├── tracker           # compiled Swift binary (built by build_tracker.sh)
+├── dashboard.py      # Flask web server (localhost:7777)
+├── database.py       # SQLite read/write logic
+├── start.sh          # start | stop | restart | status
+└── build_tracker.sh  # compiles tracker.swift → tracker
+```
+
+Data is stored in `~/.typestory/data.db` (SQLite).
+
+---
+
 ## Privacy
 
 - **100% local** — no data ever leaves your machine.
 - No network calls, no analytics, no telemetry.
-- Delete `~/.typestory/` at any time to remove all data.
+- Delete `~/.typestory/` to remove all data.
 
 ---
 
 ## Requirements
 
 - macOS 12 Monterey or later
-- Python 3.10+
-- `pynput`, `flask` (installed via `requirements.txt`)
+- Python 3.10+ with `flask` and `flask-cors`
+- Xcode Command Line Tools (for building the tracker)
 
 ---
 

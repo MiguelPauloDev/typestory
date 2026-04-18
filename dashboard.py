@@ -24,7 +24,7 @@ _log_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message
 log.addHandler(_log_handler)
 
 app = Flask(__name__, static_folder="frontend/dist", static_url_path="")
-CORS(app, resources={r"/api/*": {"origins": "*"}, r"/tracker/*": {"origins": "*"}, r"/word/*": {"origins": "*"}})
+CORS(app, resources={r"/api/*": {"origins": "http://localhost:7777"}, r"/tracker/*": {"origins": "http://localhost:7777"}, r"/word/*": {"origins": "http://localhost:7777"}})
 db = Database()
 
 TRACKER_PATH = Path(__file__).parent / "tracker.py"

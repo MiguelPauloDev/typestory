@@ -130,15 +130,6 @@ class Database:
                 conn.commit()
                 self._ks_buffer = 0
 
-    def save_word(self, word: str):
-        """Guarda toda palavra com vogal e ≥ 2 chars. Stop words filtram-se só na exibição."""
-        w = word.lower()
-        if w and _has_vowel(w) and len(w) >= 2:
-            ts = datetime.now().isoformat()
-            conn = self._conn()
-            conn.execute("INSERT INTO words (word, timestamp) VALUES (?, ?)", (w, ts))
-            conn.commit()
-
     def delete_word(self, word: str):
         conn = self._conn()
         conn.execute("DELETE FROM words WHERE word = ?", (word,))
