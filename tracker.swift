@@ -230,10 +230,18 @@ final class Tracker {
             if let t = tap { CGEvent.tapEnable(tap: t, enable: true) }
             log("Event tap re-enabled after timeout")
         case .tapDisabledByUserInput:
-            fputs("""
-            ERROR: Event tap disabled — Input Monitoring may have been revoked.
-            System Settings > Privacy & Security > Input Monitoring\n
-            """, stderr)
+            log("Event tap disabled — attempting re-enable")
+            if let t = tap {
+                CGEvent.tapEnable(tap: t, enable: true)
+                if CGEvent.tapIsEnabled(tap: t) {
+                    log("Event tap re-enabled successfully")
+                } else {
+                    fputs("ERROR: Input Monitoring revoked. Restart after granting permission.\n", stderr)
+                    shutdown()
+                }
+            } else {
+                shutdown()
+            }
         case .keyDown:
             processKeyDown(event)
         default:

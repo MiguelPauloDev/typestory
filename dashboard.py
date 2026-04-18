@@ -55,7 +55,7 @@ def tracker_running() -> bool:
             ["ps", "-p", str(pid), "-o", "command="],
             capture_output=True, text=True, timeout=1
         )
-        return "tracker.py" in result.stdout
+        return "tracker" in result.stdout
     except Exception:
         return False
 
