@@ -6,10 +6,7 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
-import AppKit
 import rumps
-
-AppKit.NSApp.setActivationPolicy_(AppKit.NSApplicationActivationPolicyAccessory)
 
 SCRIPT_DIR  = Path(__file__).parent
 DATA_DIR    = Path.home() / ".typestory"
@@ -116,6 +113,13 @@ class TypeStoryApp(rumps.App):
         ]
 
         self._refresh()
+
+    def run(self):
+        import AppKit
+        AppKit.NSApp.setActivationPolicy_(
+            AppKit.NSApplicationActivationPolicyAccessory
+        )
+        super().run()
 
     @rumps.timer(30)
     def _tick(self, _):
