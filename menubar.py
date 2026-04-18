@@ -6,7 +6,10 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
+import AppKit
 import rumps
+
+AppKit.NSApp.setActivationPolicy_(AppKit.NSApplicationActivationPolicyAccessory)
 
 SCRIPT_DIR  = Path(__file__).parent
 DATA_DIR    = Path.home() / ".typestory"
@@ -88,7 +91,7 @@ def _tracker_running() -> bool:
 
 class TypeStoryApp(rumps.App):
     def __init__(self):
-        super().__init__("⌨️ —", quit_button=None)
+        super().__init__("⌨ —", quit_button=None)
 
         self._item_total     = rumps.MenuItem("—", callback=None)
         self._item_word      = rumps.MenuItem("—", callback=None)
@@ -120,7 +123,7 @@ class TypeStoryApp(rumps.App):
 
     def _refresh(self):
         total = _total_today()
-        self.title = f"⌨️ {total:,}"
+        self.title = f"⌨ {total:,}"
 
         self._item_total.title = f"📝  {total:,} palavras hoje"
 
